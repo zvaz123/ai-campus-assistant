@@ -1,0 +1,321 @@
+/**
+ * Провайдер PostgreSQL. Работает с «контрактными» таблицами или VIEW в схеме DB_SCHEMA
+ * (по умолчанию campus): users, schedule, schedule_changes, attendance, course_limits,
+ * grades, assignments, rooms, finance. Описание — в sql/01_contract_schema.sql и README.
+ *
+ * Все запросы параметризованы и всегда ограничены текущим пользователем —
+ * студент физически не может получить чужие данные. ИИ никогда не пишет SQL сам.
+ */
+import "server-only";
+import { Pool } from "pg";
+import { config } from "@/lib/config";
+import { verifyPassword } from "@/lib/auth/password";
+import { buildAttendanceSummary, letterFromScore } from "./attendance-math";
+import { weekdayOf, weekParity } from "./time";
+import type {
+  Assignment,
+  AttendanceSummary,
+  CampusUser,
+  FinanceStatus,
+  GradeRecord,
+  Lesson,
+  Room,
+  UniversityProvider,
+} from "./types";
+
+const globalForPg = globalThis as unknown as { __campusPool?: Pool };
+
+function pool(): Pool {
+  if (!config.databaseUrl) throw new Error("DATABASE_URL не задан");
+  if (!globalForPg.__campusPool) {
+    globalForPg.__campusPool = new Pool({
+      connectionString: config.databaseUrl,
+      ssl: config.databaseSsl ? { rejectUnauthorized: false } : undefined,
+      max: Number(process.env.DATABASE_POOL_MAX ?? 5),
+      idleTimeoutMillis: 30_000,
+      connectionTimeoutMillis: 8_000,
+      statement_timeout: 8_000,
+      application_name: "ai-campus-assistant",
+    });
+  }
+  return globalForPg.__campusPool;
+}
+
+const DUMMY_HASH = "$2b$12$q.z25kM4nbYRTti2QkyIq.rGYf7k2dBHmqx1b3PulgmnDN2zivH1K";
+
+export class PostgresProvider implements UniversityProvider {
+  readonly name = "postgres";
+  private get s() {
+    return config.dbSchema;
+  }
+
+  private async q<T = Record<string, unknown>>(sql: string, params: unknown[] = []): Promise<T[]> {
+    const res = await pool().query(sql, params);
+    return res.rows as T[];
+  }
+
+  async authenticate(email: string, password: string): Promise<CampusUser | null> {
+    const rows = await this.q<{
+      id: string;
+      email: string;
+      password_hash: string;
+      full_name: string;
+      role: string;
+      group_code: string | null;
+      faculty: string | null;
+      program: string | null;
+      study_year: number | null;
+    }>(
+      `SELECT id::text AS id, email, password_hash, full_name, role, group_code, faculty, program, study_year
+         FROM ${this.s}.users
+        WHERE lower(email) = lower($1) AND COALESCE(is_active, true)
+        LIMIT 1`,
+      [email],
+    );
+    const row = rows[0];
+    // Сравниваем даже при отсутствии пользователя — защита от перебора e-mail по времени ответа
+    const ok = await verifyPassword(password, row?.password_hash ?? DUMMY_HASH);
+    if (!row || !ok) return null;
+    return {
+      id: row.id,
+      email: row.email.toLowerCase(),
+      fullName: row.full_name,
+      role: row.role === "teacher" ? "teacher" : "student",
+      groupCode: row.group_code,
+      faculty: row.faculty,
+      program: row.program,
+      studyYear: row.study_year,
+    };
+  }
+
+  async getSchedule(user: CampusUser, date: string): Promise<Lesson[]> {
+    const byTeacher = user.role === "teacher";
+    const rows = await this.q<{
+      period: number;
+      start: string;
+      end: string;
+      course_name: string;
+      lesson_type: string | null;
+      teacher: string | null;
+      group_code: string;
+      room: string;
+      building: string | null;
+      changed: boolean;
+      cancelled: boolean;
+      note: string | null;
+    }>(
+      `SELECT s.period,
+              to_char(COALESCE(c.new_start_time, s.start_time), 'HH24:MI') AS start,
+              to_char(COALESCE(c.new_end_time, s.end_time), 'HH24:MI')     AS "end",
+              COALESCE(c.new_course_name, s.course_name)  AS course_name,
+              s.lesson_type,
+              COALESCE(c.new_teacher_name, s.teacher_name) AS teacher,
+              s.group_code,
+              COALESCE(c.new_room, s.room)                AS room,
+              COALESCE(c.new_building, s.building)        AS building,
+              (c.id IS NOT NULL)                          AS changed,
+              COALESCE(c.is_cancelled, false)             AS cancelled,
+              c.note
+         FROM ${this.s}.schedule s
+         LEFT JOIN ${this.s}.schedule_changes c
+                ON c.group_code = s.group_code AND c.period = s.period AND c.change_date = $1::date
+        WHERE s.weekday = $2
+          AND (s.week_type = 'all' OR s.week_type = $3)
+          AND (s.valid_from IS NULL OR s.valid_from <= $1::date)
+          AND (s.valid_to   IS NULL OR s.valid_to   >= $1::date)
+          AND ${byTeacher ? "lower(s.teacher_email) = lower($4)" : "s.group_code = $4"}
+        ORDER BY s.period, s.group_code`,
+      [date, weekdayOf(date), weekParity(date), byTeacher ? user.email : user.groupCode ?? ""],
+    );
+    return rows.map((r) => ({
+      date,
+      period: Number(r.period),
+      start: r.start,
+      end: r.end,
+      courseName: r.course_name,
+      lessonType: r.lesson_type,
+      teacher: r.teacher,
+      group: r.group_code,
+      room: r.room,
+      building: r.building,
+      changed: r.changed,
+      cancelled: r.cancelled,
+      note: r.note,
+    }));
+  }
+
+  async getAttendance(user: CampusUser): Promise<AttendanceSummary[]> {
+    if (user.role !== "student") return [];
+    const rows = await this.q<{
+      course_name: string;
+      held: number;
+      absences: number;
+      excused: number;
+      total_lessons: number | null;
+      max_absences: number | null;
+    }>(
+      `SELECT a.course_name,
+              COUNT(*)::int                                          AS held,
+              COUNT(*) FILTER (WHERE a.status IN ('absent','excused'))::int AS absences,
+              COUNT(*) FILTER (WHERE a.status = 'excused')::int      AS excused,
+              MAX(l.total_lessons)                                   AS total_lessons,
+              MAX(l.max_absences)                                    AS max_absences
+         FROM ${this.s}.attendance a
+         LEFT JOIN ${this.s}.course_limits l
+                ON l.course_name = a.course_name AND l.group_code = $2
+        WHERE a.user_id::text = $1
+        GROUP BY a.course_name
+        ORDER BY a.course_name`,
+      [user.id, user.groupCode ?? ""],
+    );
+    return rows.map((r) =>
+      buildAttendanceSummary({
+        courseName: r.course_name,
+        held: Number(r.held),
+        absences: Number(r.absences),
+        excused: Number(r.excused),
+        totalLessons: r.total_lessons === null ? null : Number(r.total_lessons),
+        maxAbsences: r.max_absences === null ? null : Number(r.max_absences),
+      }),
+    );
+  }
+
+  async getGrades(user: CampusUser): Promise<GradeRecord[]> {
+    if (user.role !== "student") return [];
+    const rows = await this.q<{
+      course_name: string;
+      rk1: number | null;
+      rk2: number | null;
+      exam: number | null;
+      total: number | null;
+      letter: string | null;
+    }>(
+      `SELECT course_name, rk1, rk2, exam, total, letter
+         FROM ${this.s}.grades
+        WHERE user_id::text = $1
+        ORDER BY course_name`,
+      [user.id],
+    );
+    return rows.map((r) => {
+      const rk1 = r.rk1 === null ? null : Number(r.rk1);
+      const rk2 = r.rk2 === null ? null : Number(r.rk2);
+      const admission = rk1 !== null && rk2 !== null ? Math.round(((rk1 + rk2) / 2) * 10) / 10 : rk1 ?? rk2;
+      const total = r.total === null ? null : Number(r.total);
+      const l = letterFromScore(total ?? admission);
+      return {
+        courseName: r.course_name,
+        rk1,
+        rk2,
+        admission,
+        exam: r.exam === null ? null : Number(r.exam),
+        total,
+        letter: r.letter ?? l?.letter ?? null,
+        gpa: l?.gpa ?? null,
+      };
+    });
+  }
+
+  async getAssignments(user: CampusUser): Promise<Assignment[]> {
+    const byTeacher = user.role === "teacher";
+    const rows = await this.q<{
+      id: string;
+      course_name: string;
+      title: string;
+      description: string | null;
+      due_at: Date | null;
+      source: string | null;
+      url: string | null;
+      materials: unknown;
+    }>(
+      `SELECT id::text AS id, course_name, title, description, due_at, source, url, materials
+         FROM ${this.s}.assignments
+        WHERE ${byTeacher ? "lower(teacher_email) = lower($1)" : "group_code = $1"}
+          AND (due_at IS NULL OR due_at > now() - interval '7 days')
+        ORDER BY due_at NULLS LAST
+        LIMIT 40`,
+      [byTeacher ? user.email : user.groupCode ?? ""],
+    );
+    return rows.map((r) => ({
+      id: r.id,
+      courseName: r.course_name,
+      title: r.title,
+      description: r.description,
+      dueAt: r.due_at ? new Date(r.due_at).toISOString() : null,
+      source: r.source === "moodle" ? "moodle" : r.source === "platonus" ? "platonus" : "lms",
+      url: r.url,
+      materials: Array.isArray(r.materials) ? (r.materials as Assignment["materials"]) : [],
+    }));
+  }
+
+  async findRooms(query: string): Promise<Room[]> {
+    const q = query.trim();
+    if (!q) return [];
+    const rows = await this.q<{
+      code: string;
+      building: string;
+      floor: number | null;
+      description: string | null;
+      map_url: string | null;
+    }>(
+      `SELECT code, building, floor, description, map_url
+         FROM ${this.s}.rooms
+        WHERE lower(code) = lower($1) OR code ILIKE $2 OR COALESCE(aliases, '') ILIKE $2
+        ORDER BY (lower(code) = lower($1)) DESC, code
+        LIMIT 5`,
+      [q, `%${q.replace(/[%_]/g, "")}%`],
+    );
+    return rows.map((r) => ({
+      code: r.code,
+      building: r.building,
+      floor: r.floor,
+      description: r.description,
+      mapUrl: r.map_url,
+    }));
+  }
+
+  async getFinance(user: CampusUser): Promise<FinanceStatus | null> {
+    if (user.role !== "student") return null;
+    const rows = await this.q<{
+      payment_type: string | null;
+      contract_amount: string | number;
+      paid_amount: string | number;
+      next_due_date: Date | null;
+      currency: string | null;
+    }>(
+      `SELECT payment_type, contract_amount, paid_amount, next_due_date, currency
+         FROM ${this.s}.finance WHERE user_id::text = $1 LIMIT 1`,
+      [user.id],
+    );
+    const r = rows[0];
+    if (!r) return null;
+    const contract = Number(r.contract_amount);
+    const paid = Number(r.paid_amount);
+    return {
+      paymentType: r.payment_type === "grant" ? "grant" : "paid",
+      contractAmount: contract,
+      paidAmount: paid,
+      debt: Math.max(0, contract - paid),
+      nextDueDate: r.next_due_date ? new Date(r.next_due_date).toISOString().slice(0, 10) : null,
+      currency: r.currency ?? "KZT",
+    };
+  }
+
+  async getCourseNames(user: CampusUser): Promise<string[]> {
+    const rows = await this.q<{ course_name: string }>(
+      user.role === "teacher"
+        ? `SELECT DISTINCT course_name FROM ${this.s}.schedule WHERE lower(teacher_email) = lower($1)`
+        : `SELECT DISTINCT course_name FROM ${this.s}.schedule WHERE group_code = $1`,
+      [user.role === "teacher" ? user.email : user.groupCode ?? ""],
+    );
+    return rows.map((r) => r.course_name);
+  }
+
+  async health() {
+    try {
+      await this.q(`SELECT 1 FROM ${this.s}.users LIMIT 1`);
+      return { ok: true, provider: this.name };
+    } catch (e) {
+      return { ok: false, provider: this.name, details: (e as Error).message };
+    }
+  }
+}

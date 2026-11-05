@@ -1,0 +1,37 @@
+# Запуск на сервере университета:
+#   cp .env.example .env     # заполнить AUTH_SECRET, GEMINI_API_KEY, DATA_PROVIDER, DATABASE_URL …
+#   docker compose up -d --build
+#
+# Пробный запуск вместе с тестовой PostgreSQL (схема + демо-данные из ./sql):
+#   в .env: DATA_PROVIDER=postgres
+#           DATABASE_URL=postgresql://campus_ai:campus_ai_password@db:5432/university
+#   docker compose --profile with-db up -d --build
+
+services:
+  app:
+    build: .
+    image: ai-campus-assistant:latest
+    env_file: .env
+    ports:
+      - "3000:3000"
+    restart: unless-stopped
+    volumes:
+      - ./knowledge:/app/knowledge:ro   # регламенты обновляются без пересборки
+
+  db:
+    image: postgres:16-alpine
+    profiles: ["with-db"]
+    environment:
+      POSTGRES_DB: university
+      POSTGRES_USER: campus_ai
+      POSTGRES_PASSWORD: campus_ai_password
+      TZ: Asia/Almaty
+      PGTZ: Asia/Almaty
+    volumes:
+      - ./sql/01_contract_schema.sql:/docker-entrypoint-initdb.d/01_contract_schema.sql:ro
+      - ./sql/02_seed_demo.sql:/docker-entrypoint-initdb.d/02_seed_demo.sql:ro
+      - campus_pg:/var/lib/postgresql/data
+    restart: unless-stopped
+
+volumes:
+  campus_pg:

@@ -1,0 +1,174 @@
+/**
+ * Этап 02 — «Database API Query». Для каждого интента вызывается строго определённая,
+ * заранее написанная функция провайдера. Все запросы ограничены текущим пользователем.
+ * LLM не формирует запросы к БД — это исключает SQL-инъекции и утечки чужих данных.
+ */
+import type { CampusUser, Lesson, UniversityProvider } from "@/lib/university/types";
+import { addDays, campusNow, resolveDay, toMinutes, weekdayOf } from "@/lib/university/time";
+import type { Card, Entities, Intent } from "./types";
+
+export interface DataResult {
+  facts: Record<string, unknown> | null;
+  cards: Card[];
+  detail: string;
+  studentOnly?: boolean;
+}
+
+const EMPTY: DataResult = { facts: null, cards: [], detail: "—" };
+
+function findCurrent(lessons: Lesson[], nowMin: number) {
+  const active = lessons.filter((l) => !l.cancelled);
+  const now = active.find((l) => toMinutes(l.start) <= nowMin && nowMin < toMinutes(l.end));
+  if (now) return { status: "now" as const, lesson: now, minutes: toMinutes(now.end) - nowMin };
+  const next = active.find((l) => toMinutes(l.start) > nowMin);
+  if (next) return { status: "next" as const, lesson: next, minutes: toMinutes(next.start) - nowMin };
+  return { status: active.length ? ("done" as const) : ("none" as const), lesson: null, minutes: null };
+}
+
+export async function fetchData(
+  intent: Intent,
+  entities: Entities,
+  user: CampusUser,
+  provider: UniversityProvider,
+): Promise<DataResult> {
+  const now = campusNow();
+  const course = entities.course ?? null;
+
+  switch (intent) {
+    case "attendance": {
+      if (user.role !== "student") return { ...EMPTY, studentOnly: true, detail: "student_only" };
+      const items = await provider.getAttendance(user);
+      const focus = course ? items.find((i) => i.courseName === course) ?? null : null;
+      const sorted = focus ? [focus, ...items.filter((i) => i !== focus)] : items;
+      const totals = items.reduce((a, i) => ({ absences: a.absences + i.absences, excused: a.excused + i.excused }), {
+        absences: 0,
+        excused: 0,
+      });
+      const withUnexcused = (i: (typeof items)[number]) => ({ ...i, unexcused: Math.max(0, i.absences - i.excused) });
+      return {
+        facts: {
+          legend:
+            "absences = ALL missed lessons (excused ones included); excused = how many of those absences are excused; unexcused = absences − excused; maxAbsences = limit of UNEXCUSED absences; remainingBeforeLimit = unexcused absences still allowed; held/totalLessons = lessons held so far / in the semester.",
+          focus: focus ? withUnexcused(focus) : null,
+          totals,
+          atRisk: items.filter((i) => i.status !== "ok").map((i) => ({ course: i.courseName, remaining: i.remainingBeforeLimit, status: i.status })),
+          items: focus ? undefined : items.map(withUnexcused),
+        },
+        cards: items.length ? [{ type: "attendance", items: sorted, focus: focus?.courseName ?? null }] : [],
+        detail: `getAttendance(user) → ${items.length} rows${focus ? ` · focus=${focus.courseName}` : ""}`,
+      };
+    }
+
+    case "grades": {
+      if (user.role !== "student") return { ...EMPTY, studentOnly: true, detail: "student_only" };
+      const items = await provider.getGrades(user);
+      const focus = course ? items.find((i) => i.courseName === course) ?? null : null;
+      const sorted = focus ? [focus, ...items.filter((i) => i !== focus)] : items;
+      return {
+        facts: { focus, items: focus ? undefined : items },
+        cards: items.length ? [{ type: "grades", items: sorted, focus: focus?.courseName ?? null }] : [],
+        detail: `getGrades(user) → ${items.length} rows`,
+      };
+    }
+
+    case "schedule": {
+      const date = resolveDay(entities.day, now.date);
+      const lessons = await provider.getSchedule(user, date);
+      return {
+        facts: { date, weekday: weekdayOf(date), isToday: date === now.date, lessons },
+        cards: [{ type: "schedule", date, lessons, role: user.role }],
+        detail: `getSchedule(user, ${date}) → ${lessons.length} lessons`,
+      };
+    }
+
+    case "current_class": {
+      const lessons = await provider.getSchedule(user, now.date);
+      // «Где пара по физике?» — текущее/ближайшее занятие именно по этому предмету
+      if (course) {
+        const todayCur = findCurrent(lessons.filter((l) => l.courseName === course), now.minutes);
+        if (todayCur.lesson) {
+          return {
+            facts: { now: now.time, date: now.date, course, ...todayCur },
+            cards: [
+              { type: "current_class", status: todayCur.status, lesson: todayCur.lesson, minutes: todayCur.minutes },
+              { type: "schedule", date: now.date, lessons, highlightPeriod: todayCur.lesson.period, role: user.role },
+            ],
+            detail: `getSchedule(user, today) → ${lessons.length} lessons · course=${course} · status=${todayCur.status}`,
+          };
+        }
+        for (let i = 1; i <= 7; i++) {
+          const date = addDays(now.date, i);
+          const dayLessons = await provider.getSchedule(user, date);
+          const lesson = dayLessons.find((l) => l.courseName === course && !l.cancelled);
+          if (lesson) {
+            return {
+              facts: { now: now.time, date: now.date, course, status: "next", lesson, minutes: null },
+              cards: [
+                { type: "current_class", status: "next", lesson, minutes: null, otherDay: true },
+                { type: "schedule", date, lessons: dayLessons, highlightPeriod: lesson.period, role: user.role },
+              ],
+              detail: `next "${course}" lesson → ${date} period ${lesson.period}`,
+            };
+          }
+        }
+      }
+      const cur = findCurrent(lessons, now.minutes);
+      return {
+        facts: { now: now.time, date: now.date, ...cur },
+        cards: [
+          { type: "current_class", status: cur.status, lesson: cur.lesson, minutes: cur.minutes },
+          ...(lessons.length ? [{ type: "schedule" as const, date: now.date, lessons, highlightPeriod: cur.lesson?.period ?? null, role: user.role }] : []),
+        ],
+        detail: `getSchedule(user, today) → ${lessons.length} lessons · status=${cur.status}`,
+      };
+    }
+
+    case "room_location": {
+      let query = entities.room ?? "";
+      // «Где пара по физике?» — ищем аудиторию ближайшего занятия по предмету
+      if (!query && course) {
+        // ближайшее занятие по предмету: сегодня (ещё не закончилось) или в следующие 7 дней
+        for (let i = 0; i < 8 && !query; i++) {
+          const date = addDays(now.date, i);
+          const lessons = await provider.getSchedule(user, date);
+          const lesson = lessons.find((l) => l.courseName === course && !l.cancelled && (i > 0 || toMinutes(l.end) > now.minutes));
+          if (lesson) query = lesson.room;
+        }
+      }
+      const items = query ? await provider.findRooms(query) : [];
+      return {
+        facts: { query, rooms: items },
+        cards: items.length ? [{ type: "rooms", items, query }] : [],
+        detail: `findRooms("${query}") → ${items.length}`,
+      };
+    }
+
+    case "homework": {
+      const all = await provider.getAssignments(user);
+      const items = course ? all.filter((a) => a.courseName === course) : all;
+      const ordered = [...items].sort((a, b) => {
+        const pa = a.status === "submitted" || a.status === "graded" ? 1 : 0;
+        const pb = b.status === "submitted" || b.status === "graded" ? 1 : 0;
+        return pa - pb || (a.dueAt ?? "9999").localeCompare(b.dueAt ?? "9999");
+      });
+      return {
+        facts: { course, now: new Date().toISOString(), items: ordered.slice(0, 8) },
+        cards: ordered.length ? [{ type: "homework", items: ordered, focus: course }] : [],
+        detail: `getAssignments(user) → ${all.length}${course ? ` · filter=${course} → ${items.length}` : ""}`,
+      };
+    }
+
+    case "finance": {
+      if (user.role !== "student") return { ...EMPTY, studentOnly: true, detail: "student_only" };
+      const data = await provider.getFinance(user);
+      return {
+        facts: { finance: data },
+        cards: data ? [{ type: "finance", data }] : [],
+        detail: `getFinance(user) → ${data ? "1 row" : "no data"}`,
+      };
+    }
+
+    default:
+      return EMPTY;
+  }
+}
