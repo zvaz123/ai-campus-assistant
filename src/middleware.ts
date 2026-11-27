@@ -11,13 +11,21 @@ export async function middleware(req: NextRequest) {
     return NextResponse.next();
   }
   if (pathname === "/login") {
-    return session ? NextResponse.redirect(new URL("/chat", req.url)) : NextResponse.next();
+    if (!session) return NextResponse.next();
+    // уже вошли — сразу туда, куда шли (например, на QR-отметку)
+    const next = req.nextUrl.searchParams.get("next");
+    return NextResponse.redirect(new URL(safeNext(next), req.url));
   }
   if (pathname === "/" || pathname.startsWith("/chat")) {
     if (!session) return NextResponse.redirect(new URL("/login", req.url));
     if (pathname === "/") return NextResponse.redirect(new URL("/chat", req.url));
   }
   return NextResponse.next();
+}
+
+/** Только внутренние пути: защита от перенаправления на чужие сайты. */
+function safeNext(next: string | null): string {
+  return next && next.startsWith("/") && !next.startsWith("//") && !next.startsWith("/\\") ? next : "/chat";
 }
 
 export const config = {

@@ -3,6 +3,7 @@
  * заранее написанная функция провайдера. Все запросы ограничены текущим пользователем.
  * LLM не формирует запросы к БД — это исключает SQL-инъекции и утечки чужих данных.
  */
+import { config } from "@/lib/config";
 import type { CampusUser, Lesson, UniversityProvider } from "@/lib/university/types";
 import { addDays, campusNow, resolveDay, toMinutes, weekdayOf } from "@/lib/university/time";
 import type { Card, Entities, Intent } from "./types";
@@ -43,7 +44,7 @@ export async function fetchData(
         const items = course ? all.filter((s) => s.courseName === course) : all;
         return {
           facts: {
-            legend: "studentsAtRisk = students of the teacher's groups close to (warning) or over (critical) the unexcused absence limit.",
+            legend: `studentsAtRisk = students of the teacher's groups close to (warning) or over (critical) the unexcused absence limit. Counts are in academic hours: one class period = ${config.hoursPerPair} lessons.`,
             course,
             critical: items.filter((s) => s.status === "critical").length,
             warning: items.filter((s) => s.status === "warning").length,
@@ -64,6 +65,7 @@ export async function fetchData(
       return {
         facts: {
           legend:
+            `All counts are in academic hours (lessons): one class period ("пара") = ${config.hoursPerPair} lessons, so missing a whole class = ${config.hoursPerPair} absences and missing half a class = 1. ` +
             "absences = ALL missed lessons (excused ones included); excused = how many of those absences are excused; unexcused = absences − excused; maxAbsences = limit of UNEXCUSED absences; remainingBeforeLimit = unexcused absences still allowed; held/totalLessons = lessons held so far / in the semester.",
           focus: focus ? withUnexcused(focus) : null,
           totals,

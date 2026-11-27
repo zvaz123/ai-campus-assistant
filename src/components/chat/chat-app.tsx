@@ -1,7 +1,8 @@
 "use client";
 
 import { AnimatePresence, motion } from "framer-motion";
-import { ArrowRight, Menu, Sparkles, SquarePen } from "lucide-react";
+import { ArrowRight, Menu, QrCode, Sparkles, SquarePen } from "lucide-react";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { BrandMark } from "@/components/brand";
@@ -521,6 +522,27 @@ function Welcome({
         <p className="mb-3 text-[11.5px] font-semibold uppercase tracking-wider text-slate-500">{t.dash.title}</p>
         <Dashboard data={dashboard.data} loading={dashboard.loading} error={dashboard.error} role={u.role} onAsk={onAsk} busy={isBusy} />
       </section>
+
+      {u.role === "teacher" ? (
+        <motion.div initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.3 }} className="mt-4">
+          <Link
+            href="/attendance"
+            className="group relative flex items-center gap-4 overflow-hidden rounded-2xl bg-gradient-to-r from-indigo-600 via-indigo-500 to-mint-500 p-4 text-white shadow-lg shadow-indigo-600/25 transition hover:shadow-xl"
+          >
+            <span aria-hidden className="absolute -right-6 -top-10 h-32 w-32 rounded-full bg-white/15 blur-2xl" />
+            <span className="relative inline-flex h-12 w-12 shrink-0 items-center justify-center rounded-xl bg-white/20 backdrop-blur">
+              <QrCode className="h-6 w-6" aria-hidden />
+            </span>
+            <span className="relative min-w-0 flex-1">
+              <span className="block text-[16px] font-semibold">{t.qr.menu}</span>
+              <span className="block text-[13px] text-white/85">{t.qr.menuDesc}</span>
+            </span>
+            <span className="relative hidden items-center gap-1 rounded-lg bg-white/20 px-3 py-2 text-sm font-semibold backdrop-blur sm:inline-flex">
+              {t.qr.start} <ArrowRight className="h-4 w-4 transition group-hover:translate-x-0.5" aria-hidden />
+            </span>
+          </Link>
+        </motion.div>
+      ) : null}
 
       <p className="mb-3 mt-8 text-[11.5px] font-semibold uppercase tracking-wider text-slate-500">{t.modules.title}</p>
       <div className="grid grid-cols-2 gap-2.5 sm:gap-3.5">

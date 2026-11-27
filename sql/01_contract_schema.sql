@@ -67,12 +67,15 @@ CREATE TABLE IF NOT EXISTS campus.schedule_changes (
 );
 CREATE INDEX IF NOT EXISTS schedule_changes_idx ON campus.schedule_changes (change_date, group_code, period);
 
--- 4. Посещаемость: ОДНА строка на каждое проведённое занятие студента ---
+-- 4. Посещаемость: ОДНА строка на каждый урок (академический час) --------
+--    Пара = 2 урока, поэтому пропуск пары = 2 строки 'absent' = 2 пропуска,
+--    половина пары = 1 пропуск. lesson_hour — номер урока внутри пары (1 или 2).
 CREATE TABLE IF NOT EXISTS campus.attendance (
   id          bigserial PRIMARY KEY,
   user_id     text NOT NULL,
   course_name text NOT NULL,
   lesson_date date NOT NULL,
+  lesson_hour smallint NOT NULL DEFAULT 1,
   status      text NOT NULL CHECK (status IN ('present', 'absent', 'excused', 'late'))
 );
 CREATE INDEX IF NOT EXISTS attendance_user_idx ON campus.attendance (user_id, course_name);

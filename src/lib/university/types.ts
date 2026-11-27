@@ -102,6 +102,18 @@ export interface StudentRisk {
   status: "warning" | "critical";
 }
 
+/**
+ * Итог одной пары для студента (из QR-отметки). Пропуски считаются в академических часах:
+ * пара = 2 урока, поэтому пропуск всей пары = 2, половины пары = 1, присутствие = 0.
+ */
+export interface AttendanceRecord {
+  studentId: string;
+  courseName: string;
+  date: string; // YYYY-MM-DD
+  /** сколько уроков пары пропущено: 0 … hoursPerPair */
+  missedHours: number;
+}
+
 export interface ProviderHealth {
   ok: boolean;
   provider: string;
@@ -122,5 +134,9 @@ export interface UniversityProvider {
   getCourseNames(user: CampusUser): Promise<string[]>;
   /** Для преподавателя: студенты его групп и дисциплин, близкие к лимиту пропусков (необязательно). */
   getStudentsAtRisk?(teacher: CampusUser): Promise<StudentRisk[]>;
+  /** Список студентов группы — для QR-отметки (необязательно). */
+  getGroupRoster?(groupCode: string): Promise<{ id: string; name: string }[]>;
+  /** Запись результата QR-отметки в журнал посещаемости (необязательно). */
+  recordAttendance?(entries: AttendanceRecord[]): Promise<void>;
   health(): Promise<ProviderHealth>;
 }

@@ -50,7 +50,9 @@ export function LoginScreen({ demo, domains }: { demo: boolean; domains: string[
         setLoading(false);
         return;
       }
-      router.replace("/chat");
+      // возвращаемся туда, откуда пришли (например, на QR-отметку); только внутренние пути
+      const next = new URLSearchParams(window.location.search).get("next");
+      router.replace(next && next.startsWith("/") && !next.startsWith("//") && !next.startsWith("/\\") ? next : "/chat");
       router.refresh();
     } catch {
       setError({ key: "network" });
@@ -246,6 +248,7 @@ export function LoginScreen({ demo, domains }: { demo: boolean; domains: string[
                     </button>
                   ))}
                 </div>
+                <p className="mt-2.5 text-[12px] text-amber-800/80 dark:text-amber-200/70">{t.qr.demoAccounts}</p>
               </div>
             ) : null}
           </motion.div>

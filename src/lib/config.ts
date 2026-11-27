@@ -93,6 +93,10 @@ export const config = {
   get semesterStart(): string {
     return process.env.SEMESTER_START ?? "2026-09-01";
   },
+  /** Сколько академических часов (уроков) в одной паре: пропуск пары = столько пропусков. */
+  get hoursPerPair(): number {
+    return Math.max(1, int(process.env.HOURS_PER_PAIR, 2));
+  },
   get absenceLimitPercent(): number {
     return int(process.env.ABSENCE_LIMIT_PERCENT, 20);
   },

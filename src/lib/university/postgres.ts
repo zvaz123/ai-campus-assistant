@@ -14,6 +14,7 @@ import { buildAttendanceSummary, letterFromScore } from "./attendance-math";
 import { weekdayOf, weekParity } from "./time";
 import type {
   Assignment,
+  AttendanceRecord,
   AttendanceSummary,
   CampusUser,
   FinanceStatus,
@@ -179,6 +180,42 @@ export class PostgresProvider implements UniversityProvider {
         maxAbsences: r.max_absences === null ? null : Number(r.max_absences),
       }),
     );
+  }
+
+  /** Список активных студентов группы (для QR-отметки). */
+  async getGroupRoster(groupCode: string): Promise<{ id: string; name: string }[]> {
+    const rows = await this.q<{ id: string; full_name: string }>(
+      `SELECT id::text AS id, full_name FROM ${this.s}.users
+        WHERE group_code = $1 AND role = 'student' AND is_active
+        ORDER BY full_name`,
+      [groupCode],
+    );
+    return rows.map((r) => ({ id: r.id, name: r.full_name }));
+  }
+
+  /**
+   * Запись результатов QR-отметки в журнал: одна строка на каждый урок пары (lesson_hour 1…N),
+   * пропущенные уроки — 'absent'. Повторная запись за ту же дату заменяет предыдущую.
+   * Нужны права DELETE/INSERT на attendance и колонка lesson_hour (sql/04_attendance_hours.sql).
+   */
+  async recordAttendance(entries: AttendanceRecord[]): Promise<void> {
+    const hours = config.hoursPerPair;
+    for (const e of entries) {
+      const missed = Math.min(hours, Math.max(0, e.missedHours));
+      await this.q(
+        `DELETE FROM ${this.s}.attendance
+          WHERE user_id::text = $1 AND course_name = $2 AND lesson_date = $3::date AND lesson_hour BETWEEN 1 AND $4`,
+        [e.studentId, e.courseName, e.date, hours],
+      );
+      for (let h = 1; h <= hours; h++) {
+        // пропущены последние уроки пары (ушёл после первого часа → 2-й урок «н/б»)
+        const status = h > hours - missed ? "absent" : "present";
+        await this.q(
+          `INSERT INTO ${this.s}.attendance (user_id, course_name, lesson_date, lesson_hour, status) VALUES ($1, $2, $3::date, $4, $5)`,
+          [e.studentId, e.courseName, e.date, h, status],
+        );
+      }
+    }
   }
 
   /** Студенты групп и дисциплин преподавателя (по расписанию), близкие к лимиту пропусков. */

@@ -178,7 +178,7 @@ npm run db:check -- student.name@ku.edu.kz    # + проверка конкре�
 **Шаг 7. Запустите и войдите реальной учёткой:** `npm run build && npm start`. В шапке исчезнет значок «Демо-данные».
 
 **Важные детали:**
-- **Посещаемость** — одна строка на каждое занятие (`present/absent/excused/late`). Процент, число пропусков и остаток до лимита приложение считает само. Лимит берётся из `course_limits.max_absences`, а если его нет — `ABSENCE_LIMIT_PERCENT` (по умолчанию 20 %) от `total_lessons`.
+- **Посещаемость** — одна строка на каждый урок, т. е. академический час (`present/absent/excused/late`). Пара = 2 урока: пропуск пары = 2 пропуска, половина пары = 1 (`HOURS_PER_PAIR`, по умолчанию 2). Для существующих баз выполните `sql/04_attendance_hours.sql`. Процент, число пропусков и остаток до лимита приложение считает само. Лимит берётся из `course_limits.max_absences`, а если его нет — `ABSENCE_LIMIT_PERCENT` (по умолчанию 20 %) от `total_lessons`.
 - **Расписание** — недельный шаблон + `schedule_changes` на конкретные даты. Числитель/знаменатель (`week_type`) отсчитывается от `SEMESTER_START`.
 - **Часовой пояс** — все «сегодня/сейчас» считаются в `CAMPUS_TIMEZONE` (Петропавловск — `Asia/Almaty`, UTC+5).
 - **Названия дисциплин** должны совпадать в `schedule`, `attendance`, `grades`, `assignments` — по ним ассистент связывает данные («пропуски по физике»).
@@ -205,7 +205,7 @@ UNIVERSITY_API_TOKEN=длинный_секретный_токен
 | Метод | Ответ |
 |---|---|
 | `POST /auth/verify` тело `{ "email", "password" }` | `200 { "user": { "id", "email", "fullName", "role": "student"/"teacher", "groupCode", "faculty", "program", "studyYear" } }` или `401` |
-| `GET /schedule?user_id=…&date=YYYY-MM-DD` | `{ "lessons": [ { "date", "period", "start": "09:00", "end": "10:20", "courseName", "lessonType", "teacher", "group", "room", "building", "changed", "cancelled", "note" } ] }` |
+| `GET /schedule?user_id=…&date=YYYY-MM-DD` | `{ "lessons": [ { "date", "period", "start": "08:30", "end": "10:20", "courseName", "lessonType", "teacher", "group", "room", "building", "changed", "cancelled", "note" } ] }` |
 | `GET /attendance?user_id=…` | `{ "items": [ { "courseName", "totalLessons", "held", "absences", "excused", "attendancePercent", "maxAbsences", "remainingBeforeLimit", "status": "ok"/"warning"/"critical" } ] }` |
 | `GET /grades?user_id=…` | `{ "items": [ { "courseName", "rk1", "rk2", "admission", "exam", "total", "letter" } ] }` |
 | `GET /assignments?user_id=…` | `{ "items": [ { "id", "courseName", "title", "description", "dueAt": "ISO 8601", "source": "platonus"/"moodle"/"lms", "url", "materials": [ { "title", "url" } ], "status": "pending"/"submitted"/"graded" } ] }` |
@@ -213,6 +213,8 @@ UNIVERSITY_API_TOKEN=длинный_секретный_токен
 | `GET /finance?user_id=…` | `{ "finance": { "paymentType": "grant"/"paid", "contractAmount", "paidAmount", "debt", "nextDueDate", "currency": "KZT" } }` или `{ "finance": null }` |
 | `GET /courses?user_id=…` | `{ "items": ["Физика", "Математический анализ", …] }` — названия дисциплин пользователя (для распознавания «по физике») |
 | `GET /teacher/at-risk?user_id=…` *(необязательно)* | `{ "items": [ { "studentName", "groupCode", "courseName", "absences", "excused", "maxAbsences", "remainingBeforeLimit", "attendancePercent", "status": "warning"/"critical" } ] }` — студенты групп преподавателя у лимита пропусков. Если эндпоинта нет, раздел будет пустым |
+| `GET /groups/roster?group=…` *(необязательно)* | `{ "items": [ { "id", "name" } ] }` — студенты группы для QR-отметки |
+| `POST /attendance/record` *(необязательно)* | тело `{ "items": [ { "studentId", "courseName", "date": "YYYY-MM-DD", "missedHours": 0/1/2 } ] }` — итог пары из QR-отметки: сколько уроков пропущено (пара = 2 урока; повторная запись за ту же дату заменяет предыдущую) |
 | `GET /health` | `200` — шлюз и БД доступны |
 
 Требования к шлюзу: HTTPS, проверка токена, ответ < 3 с, отдавать данные **только** для переданного `user_id`, ограничение частоты `/auth/verify` (защита от перебора паролей). Проверка: `npm run db:check` (для `rest` вызывает `/health`).
@@ -350,6 +352,7 @@ keywords: справка, транскрипт, анықтама, certificate
 | `CAMPUS_TIMEZONE` | нет | `Asia/Almaty` |
 | `SEMESTER_START` | нет | начало семестра (числитель/знаменатель) |
 | `ABSENCE_LIMIT_PERCENT` | нет | лимит пропусков, если нет в `course_limits` (20) |
+| `HOURS_PER_PAIR` | нет | уроков (академических часов) в паре: пропуск пары = столько пропусков (2) |
 | `CHAT_RATE_LIMIT_PER_MINUTE` | нет | лимит сообщений (20) |
 | `COOKIE_SECURE` | нет | принудительно `true`/`false` для флага Secure cookie (по умолчанию — авто по HTTPS) |
 

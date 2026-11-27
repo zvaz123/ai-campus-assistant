@@ -7,6 +7,7 @@ import "server-only";
 import { config } from "@/lib/config";
 import type {
   Assignment,
+  AttendanceRecord,
   AttendanceSummary,
   CampusUser,
   FinanceStatus,
@@ -86,6 +87,16 @@ export class RestProvider implements UniversityProvider {
     } catch {
       return []; // эндпоинт необязательный
     }
+  }
+  async getGroupRoster(groupCode: string): Promise<{ id: string; name: string }[]> {
+    try {
+      return (await call<{ items: { id: string; name: string }[] }>(`/groups/roster?${qs({ group: groupCode })}`)).items ?? [];
+    } catch {
+      return []; // эндпоинт необязательный
+    }
+  }
+  async recordAttendance(entries: AttendanceRecord[]): Promise<void> {
+    await call("/attendance/record", { method: "POST", body: JSON.stringify({ items: entries }) });
   }
   async health() {
     try {

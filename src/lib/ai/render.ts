@@ -4,6 +4,7 @@
  */
 import type { Locale } from "@/lib/i18n/locales";
 import { LOCALE_TAGS } from "@/lib/i18n/locales";
+import { config } from "@/lib/config";
 import type { Assignment, AttendanceSummary, CampusUser, FinanceStatus, GradeRecord, Lesson, Room, StudentRisk } from "@/lib/university/types";
 import type { DataResult } from "./data-tools";
 import type { Intent } from "./types";
@@ -57,28 +58,40 @@ function absences(n: number, locale: Locale): string {
   return `${n} ${n === 1 ? "absence" : "absences"}`;
 }
 
+/** Пропуски считаются в уроках (академических часах); пара = hoursPerPair уроков. «7» → «3,5 пары». */
+function pairs(n: number, locale: Locale): string {
+  const x = n / config.hoursPerPair;
+  const whole = Number.isInteger(x);
+  const num = new Intl.NumberFormat(locale === "en" ? "en-US" : "ru-RU", { maximumFractionDigits: 1 }).format(x);
+  if (locale === "ru") return `${num} ${whole ? pluralRu(x, ["пара", "пары", "пар"]) : "пары"}`;
+  if (locale === "kk") return `${num} пара`;
+  return `${num} ${x === 1 ? "class" : "classes"}`;
+}
+
 function attendanceFocus(f: AttendanceSummary, locale: Locale): string {
   const exc = f.excused;
   const r = f.remainingBeforeLimit;
+  const pa = f.absences ? ` (${pairs(f.absences, locale)})` : "";
+  const pr = r ? ` (${pairs(r, locale)})` : "";
   if (locale === "ru") {
-    let s = `По дисциплине «${f.courseName}» зафиксировано **${absences(f.absences, "ru")}**${exc ? ` (из них ${exc} по уважительной причине)` : ""}. Посещаемость — **${f.attendancePercent}%**.`;
+    let s = `По дисциплине «${f.courseName}» зафиксировано **${absences(f.absences, "ru")}**${pa}${exc ? `, из них ${exc} по уважительной причине` : ""}. Посещаемость — **${f.attendancePercent}%**.`;
     if (f.status === "critical") s += " ⛔ Лимит неуважительных пропусков исчерпан — обратитесь в деканат по поводу отработки.";
-    else if (f.status === "warning") s += ` ⚠️ До лимита осталось всего **${r}** — постарайтесь не пропускать занятия.`;
-    else s += ` До лимита ещё ${absences(r, "ru")}.`;
-    return s;
+    else if (f.status === "warning") s += ` ⚠️ До лимита осталось всего **${r}**${pr} — постарайтесь не пропускать занятия.`;
+    else s += ` До лимита ещё ${absences(r, "ru")}${pr}.`;
+    return `${s} Напомним: пропуск пары — ${absences(config.hoursPerPair, "ru")}.`;
   }
   if (locale === "kk") {
-    let s = `«${f.courseName}» пәні бойынша **${f.absences} сабақ қалдырылған**${exc ? ` (оның ішінде ${exc} — дәлелді себеппен)` : ""}. Қатысу — **${f.attendancePercent}%**.`;
+    let s = `«${f.courseName}» пәні бойынша **${f.absences} сабақ қалдырылған**${pa}${exc ? `, оның ішінде ${exc} — дәлелді себеппен` : ""}. Қатысу — **${f.attendancePercent}%**.`;
     if (f.status === "critical") s += " ⛔ Дәлелсіз қалдыру шегі таусылды — пысықтау бойынша деканатқа хабарласыңыз.";
-    else if (f.status === "warning") s += ` ⚠️ Шекке дейін тек **${r}** қалды.`;
-    else s += ` Шекке дейін ${r} сабақ қалды.`;
-    return s;
+    else if (f.status === "warning") s += ` ⚠️ Шекке дейін тек **${r}**${pr} қалды.`;
+    else s += ` Шекке дейін ${r} сабақ${pr} қалды.`;
+    return `${s} Еске салу: бір параны қалдыру — ${config.hoursPerPair} сабақ.`;
   }
-  let s = `You have **${absences(f.absences, "en")}** in “${f.courseName}”${exc ? ` (${exc} excused)` : ""}. Attendance: **${f.attendancePercent}%**.`;
+  let s = `You have **${absences(f.absences, "en")}**${pa} in “${f.courseName}”${exc ? `, ${exc} excused` : ""}. Attendance: **${f.attendancePercent}%**.`;
   if (f.status === "critical") s += " ⛔ You have reached the unexcused absence limit — contact the dean's office about make-up classes.";
-  else if (f.status === "warning") s += ` ⚠️ Only **${r}** left before the limit.`;
-  else s += ` ${r} more before the limit.`;
-  return s;
+  else if (f.status === "warning") s += ` ⚠️ Only **${r}**${pr} left before the limit.`;
+  else s += ` ${r}${pr} more before the limit.`;
+  return `${s} Note: missing one class counts as ${config.hoursPerPair} absences.`;
 }
 
 function attendanceAll(items: AttendanceSummary[], locale: Locale): string {

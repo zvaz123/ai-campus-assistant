@@ -4,10 +4,12 @@
  * Все данные здесь вымышленные и помечаются в интерфейсе бейджем «Демо-данные».
  */
 import bcrypt from "bcryptjs";
+import { config } from "@/lib/config";
 import { addDays, campusNow, weekdayOf, weekParity } from "./time";
 import { buildAttendanceSummary, letterFromScore } from "./attendance-math";
 import type {
   Assignment,
+  AttendanceRecord,
   AttendanceSummary,
   CampusUser,
   FinanceStatus,
@@ -40,6 +42,18 @@ function users(): DemoUserRecord[] {
       program: "Информационные системы",
       studyYear: 3,
     },
+    // ещё несколько студентов — чтобы на показе отмечались с разных телефонов
+    ...DEMO_CLASSMATES.map((s) => ({
+      id: s.id,
+      email: s.email,
+      passwordHash: hash,
+      fullName: s.studentName,
+      role: "student" as const,
+      groupCode: s.groupCode,
+      faculty: "Инженерно-цифровой факультет (демо)",
+      program: s.groupCode === "ИС-22" ? "Информационные системы" : "Вычислительная техника",
+      studyYear: s.groupCode === "ИС-22" ? 3 : 2,
+    })),
     {
       id: "demo-teacher-1",
       email: "teacher@ku.edu.kz",
@@ -53,13 +67,16 @@ function users(): DemoUserRecord[] {
   return usersCache;
 }
 
+/**
+ * Звонки СКУ: пара = 2 урока по 50 минут, между уроками и парами — перемена 10 минут,
+ * обед 12:20–12:50. В скобках — уроки внутри пары.
+ */
 const BELLS: Record<number, [string, string]> = {
-  1: ["09:00", "10:20"],
-  2: ["10:30", "11:50"],
-  3: ["12:30", "13:50"],
-  4: ["14:00", "15:20"],
-  5: ["15:30", "16:50"],
-  6: ["17:00", "18:20"],
+  1: ["08:30", "10:20"], // 08:30–09:20, 09:30–10:20
+  2: ["10:30", "12:20"], // 10:30–11:20, 11:30–12:20 → обед до 12:50
+  3: ["12:50", "14:40"], // 12:50–13:40, 13:50–14:40
+  4: ["14:50", "16:40"], // 14:50–15:40, 15:50–16:40
+  5: ["16:50", "18:40"], // 16:50–17:40, 17:50–18:40
 };
 
 interface Slot {
@@ -156,14 +173,36 @@ const ATTENDANCE_RAW = [
 
 /** Журнал групп для преподавателя (вымышленные студенты). */
 const GROUP_ATTENDANCE_RAW = [
-  { studentName: "Айдана Нурланова", groupCode: "ИС-22", courseName: "Физика", totalLessons: 75, held: 56, absences: 7, excused: 1, maxAbsences: 8 },
-  { studentName: "Ерлан Сапаров", groupCode: "ИС-22", courseName: "Физика", totalLessons: 75, held: 56, absences: 10, excused: 1, maxAbsences: 8 },
-  { studentName: "Мария Ким", groupCode: "ИС-22", courseName: "Физика", totalLessons: 75, held: 56, absences: 2, excused: 0, maxAbsences: 8 },
-  { studentName: "Тимур Абенов", groupCode: "ИС-22", courseName: "Физика", totalLessons: 75, held: 56, absences: 6, excused: 0, maxAbsences: 8 },
-  { studentName: "Алина Жакупова", groupCode: "ВТ-23", courseName: "Физика", totalLessons: 60, held: 40, absences: 8, excused: 2, maxAbsences: 8 },
-  { studentName: "Денис Орлов", groupCode: "ВТ-23", courseName: "Физика", totalLessons: 60, held: 40, absences: 9, excused: 0, maxAbsences: 8 },
-  { studentName: "Асель Муратова", groupCode: "ВТ-23", courseName: "Физика", totalLessons: 60, held: 40, absences: 1, excused: 1, maxAbsences: 8 },
+  { id: "demo-student-1", studentName: "Айдана Нурланова", groupCode: "ИС-22", courseName: "Физика", totalLessons: 75, held: 56, absences: 7, excused: 1, maxAbsences: 8 },
+  { id: "demo-student-2", studentName: "Ерлан Сапаров", groupCode: "ИС-22", courseName: "Физика", totalLessons: 75, held: 56, absences: 10, excused: 1, maxAbsences: 8 },
+  { id: "demo-student-3", studentName: "Мария Ким", groupCode: "ИС-22", courseName: "Физика", totalLessons: 75, held: 56, absences: 2, excused: 0, maxAbsences: 8 },
+  { id: "demo-student-4", studentName: "Тимур Абенов", groupCode: "ИС-22", courseName: "Физика", totalLessons: 75, held: 56, absences: 6, excused: 0, maxAbsences: 8 },
+  { id: "demo-student-5", studentName: "Алина Жакупова", groupCode: "ВТ-23", courseName: "Физика", totalLessons: 60, held: 40, absences: 8, excused: 2, maxAbsences: 8 },
+  { id: "demo-student-6", studentName: "Денис Орлов", groupCode: "ВТ-23", courseName: "Физика", totalLessons: 60, held: 40, absences: 9, excused: 0, maxAbsences: 8 },
+  { id: "demo-student-7", studentName: "Асель Муратова", groupCode: "ВТ-23", courseName: "Физика", totalLessons: 60, held: 40, absences: 1, excused: 1, maxAbsences: 8 },
 ];
+
+/** Демо-аккаунты одногруппников (пароль тот же: Demo2026!). */
+const DEMO_CLASSMATES = GROUP_ATTENDANCE_RAW.filter((s) => s.id !== "demo-student-1").map((s, i) => ({
+  ...s,
+  email: `student${i + 2}@ku.edu.kz`,
+}));
+
+/** Журнал QR-отметок в демо-режиме (живёт в памяти сервера). */
+const gDemo = globalThis as unknown as { __demoAttendanceLog?: Map<string, AttendanceRecord> };
+const attendanceLog = (gDemo.__demoAttendanceLog ??= new Map<string, AttendanceRecord>());
+
+/** Добавляет к сводке отметки, сделанные через QR (в уроках: пара = 2 урока). */
+function withLog<T extends { held: number; absences: number }>(studentId: string, courseName: string, base: T): T {
+  let held = base.held;
+  let absences = base.absences;
+  for (const r of attendanceLog.values()) {
+    if (r.studentId !== studentId || r.courseName !== courseName) continue;
+    held += config.hoursPerPair;
+    absences += Math.min(config.hoursPerPair, Math.max(0, r.missedHours));
+  }
+  return { ...base, held, absences };
+}
 
 const GRADES_RAW = [
   { courseName: "Физика", rk1: 74, rk2: null },
@@ -303,7 +342,20 @@ export class DemoProvider implements UniversityProvider {
 
   async getAttendance(user: CampusUser): Promise<AttendanceSummary[]> {
     if (user.role !== "student") return [];
-    return ATTENDANCE_RAW.map(buildAttendanceSummary);
+    return ATTENDANCE_RAW.map((row) => {
+      // у одногруппников своя посещаемость по физике
+      const own = GROUP_ATTENDANCE_RAW.find((g) => g.id === user.id && g.courseName === row.courseName);
+      const base = own ? { ...row, totalLessons: own.totalLessons, held: own.held, absences: own.absences, excused: own.excused, maxAbsences: own.maxAbsences } : row;
+      return buildAttendanceSummary(withLog(user.id, row.courseName, base));
+    });
+  }
+
+  async getGroupRoster(groupCode: string): Promise<{ id: string; name: string }[]> {
+    return GROUP_ATTENDANCE_RAW.filter((s) => s.groupCode === groupCode).map((s) => ({ id: s.id, name: s.studentName }));
+  }
+
+  async recordAttendance(entries: AttendanceRecord[]): Promise<void> {
+    for (const e of entries) attendanceLog.set(`${e.studentId}|${e.courseName}|${e.date}`, e);
   }
 
   async getGrades(user: CampusUser): Promise<GradeRecord[]> {
@@ -354,7 +406,7 @@ export class DemoProvider implements UniversityProvider {
     if (teacher.role !== "teacher") return [];
     const taught = new Set(SLOTS.filter((s) => s.teacher === teacher.fullName).map((s) => `${s.group}|${s.course}`));
     return GROUP_ATTENDANCE_RAW.filter((r) => taught.has(`${r.groupCode}|${r.courseName}`))
-      .map((r) => ({ r, s: buildAttendanceSummary(r) }))
+      .map((r) => ({ r, s: buildAttendanceSummary(withLog(r.id, r.courseName, r)) }))
       .filter(({ s }) => s.status !== "ok")
       .map(({ r, s }) => ({
         studentName: r.studentName,
