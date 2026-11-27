@@ -69,6 +69,7 @@ Intents:
 - homework: homework, assignments, deadlines, materials in LMS (Platonus / Moodle)
 - finance: personal tuition balance, debt, payments made
 - admin_info: university rules & procedures — academic leave, certificates, transfer, reinstatement, expulsion, scholarship, tuition rules, retakes, FX, exams, appeals, dormitory, GPA scale
+- study_plan: prepare for exams / the exam session, a study plan, when the exams are, exam schedule
 - greeting: greeting or small talk
 - help: what the assistant can do
 - general: any other question about the university or student life
@@ -172,7 +173,7 @@ export async function runLlmEngine(ctx: EngineContext, user: CampusUser, provide
   emit({ type: "stage", key: "data" });
   t = performance.now();
   const isData = DATA_INTENTS.includes(nlu.intent);
-  const data: DataResult = isData ? await fetchData(nlu.intent, nlu.entities, user, provider) : { facts: null, cards: [], detail: "—" };
+  const data: DataResult = isData ? await fetchData(nlu.intent, nlu.entities, user, provider, ctx.locale) : { facts: null, cards: [], detail: "—" };
   trace.push({ key: "data", status: isData ? "ok" : "skipped", ms: ms(t), detail: isData ? data.detail : "no personal data needed" });
 
   if (data.studentOnly) {

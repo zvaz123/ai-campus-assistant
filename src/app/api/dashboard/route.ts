@@ -3,6 +3,7 @@ import { getSession, sessionToUser } from "@/lib/auth/server";
 import { findCurrent } from "@/lib/ai/data-tools";
 import { getProvider } from "@/lib/university";
 import { addDays, campusNow } from "@/lib/university/time";
+import { semesterSummary } from "@/lib/university/attendance-math";
 import type { DashboardData } from "@/lib/dashboard";
 import type { Assignment, AttendanceSummary, StudentRisk } from "@/lib/university/types";
 
@@ -47,9 +48,7 @@ export async function GET() {
       .sort((a, b) => (a.dueAt ?? "").localeCompare(b.dueAt ?? ""))
       .slice(0, 5);
 
-    const worst = attendance?.length
-      ? [...attendance].sort((a, b) => a.remainingBeforeLimit - b.remainingBeforeLimit || b.absences - a.absences)[0]
-      : null;
+    const top = attendance?.length ? [...attendance].sort((a, b) => b.absences - a.absences)[0] : null;
 
     const data: DashboardData = {
       now: new Date().toISOString(),
@@ -57,9 +56,8 @@ export async function GET() {
       todayCount: today.filter((l) => !l.cancelled).length,
       attendance: attendance
         ? {
-            totalAbsences: attendance.reduce((s, a) => s + a.absences, 0),
-            atRisk: attendance.filter((a) => a.status !== "ok").length,
-            worst,
+            semester: semesterSummary(attendance),
+            top: top && top.absences > 0 ? { courseName: top.courseName, absences: top.absences } : null,
           }
         : null,
       deadlines,

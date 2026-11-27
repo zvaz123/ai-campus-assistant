@@ -22,6 +22,7 @@ import {
 } from "lucide-react";
 import Link from "next/link";
 import type { Card } from "@/lib/ai/types";
+import type { SemesterAttendance } from "@/lib/university/types";
 import { useI18n } from "@/lib/i18n/provider";
 
 function Shell({ icon: Icon, title, aside, children }: { icon: React.ElementType; title: string; aside?: React.ReactNode; children: React.ReactNode }) {
@@ -81,10 +82,43 @@ const statusTone = {
   critical: "bg-red-500",
 };
 
+/** Общий счётчик пропусков за семестр: «33 / 40» с полосой. */
+function SemesterBar({ sem }: { sem: SemesterAttendance }) {
+  const { t, fmt } = useI18n();
+  const pct = Math.min(100, Math.round((sem.unexcused / Math.max(1, sem.limit)) * 100));
+  const tone = sem.status === "critical" ? "from-red-500 to-rose-600" : sem.status === "warning" ? "from-amber-400 to-orange-500" : "from-emerald-400 to-teal-500";
+  return (
+    <div className="mb-3 rounded-xl bg-slate-50 p-3 dark:bg-white/[0.04]">
+      <div className="flex items-end justify-between gap-3">
+        <div>
+          <div className="text-[11.5px] font-semibold uppercase tracking-wider text-slate-500">{t.cards.semester}</div>
+          <div className="mt-0.5 text-2xl font-bold tabular-nums">
+            {sem.unexcused}
+            <span className="text-base font-semibold text-slate-400"> / {sem.limit}</span>
+          </div>
+        </div>
+        <div
+          className={`text-right text-[13px] font-semibold ${
+            sem.status === "critical" ? "text-red-600 dark:text-red-400" : sem.status === "warning" ? "text-amber-600 dark:text-amber-400" : "text-emerald-600 dark:text-emerald-400"
+          }`}
+        >
+          {sem.status === "critical" ? t.cards.limitReached : fmt(t.cards.left, { n: sem.remaining })}
+          {sem.excused ? <div className="text-[11.5px] font-normal text-slate-500">{fmt(t.cards.excusedNote, { n: sem.excused })}</div> : null}
+        </div>
+      </div>
+      <div className="mt-2 h-2.5 overflow-hidden rounded-full bg-slate-200 dark:bg-white/10">
+        <div className={`h-full rounded-full bg-gradient-to-r ${tone}`} style={{ width: `${Math.max(3, pct)}%` }} />
+      </div>
+      <p className="mt-1.5 text-[11.5px] text-slate-500">{t.cards.semesterRule}</p>
+    </div>
+  );
+}
+
 function AttendanceCard({ card }: { card: Extract<Card, { type: "attendance" }> }) {
   const { t, fmt, locale } = useI18n();
   return (
     <Shell icon={ClipboardCheck} title={t.cards.attendance}>
+      {card.semester ? <SemesterBar sem={card.semester} /> : null}
       <ul className="divide-y divide-slate-100 dark:divide-white/5">
         {card.items.map((i) => {
           const focus = card.focus === i.courseName;
@@ -99,23 +133,14 @@ function AttendanceCard({ card }: { card: Extract<Card, { type: "attendance" }> 
               </div>
               <div className="mt-2 flex items-center gap-3">
                 <div className="h-1.5 flex-1 overflow-hidden rounded-full bg-slate-100 dark:bg-white/10" role="progressbar" aria-valuenow={i.attendancePercent} aria-valuemin={0} aria-valuemax={100}>
-                  <div className={`h-full rounded-full ${statusTone[i.status]}`} style={{ width: `${Math.max(4, i.attendancePercent)}%` }} />
+                  <div
+                    className={`h-full rounded-full ${statusTone[i.attendancePercent >= 90 ? "ok" : i.attendancePercent >= 80 ? "warning" : "critical"]}`}
+                    style={{ width: `${Math.max(4, i.attendancePercent)}%` }}
+                  />
                 </div>
                 <span className="w-12 shrink-0 text-right text-xs font-semibold tabular-nums text-slate-600 dark:text-slate-300">{i.attendancePercent}%</span>
               </div>
-              <div className="mt-1.5 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-slate-500 dark:text-slate-400">
-                <span>{fmt(t.cards.held, { held: i.held, total: i.totalLessons })}</span>
-                {i.status === "critical" ? (
-                  <span className="inline-flex items-center gap-1 font-medium text-red-600 dark:text-red-400">
-                    <Ban className="h-3.5 w-3.5" /> {t.cards.limitReached}
-                  </span>
-                ) : (
-                  <span className={`inline-flex items-center gap-1 ${i.status === "warning" ? "font-medium text-amber-600 dark:text-amber-400" : ""}`}>
-                    {i.status === "warning" ? <TriangleAlert className="h-3.5 w-3.5" /> : <CircleCheck className="h-3.5 w-3.5 text-emerald-500" />}
-                    {fmt(t.cards.left, { n: i.remainingBeforeLimit })}
-                  </span>
-                )}
-              </div>
+              <div className="mt-1.5 text-xs text-slate-500 dark:text-slate-400">{fmt(t.cards.held, { held: i.held, total: i.totalLessons })}</div>
             </li>
           );
         })}
@@ -427,6 +452,43 @@ function FinanceCard({ card }: { card: Extract<Card, { type: "finance" }> }) {
   );
 }
 
+function PlanCard({ card }: { card: Extract<Card, { type: "plan" }> }) {
+  const { t, fmt, locale } = useI18n();
+  const d = useDate();
+  return (
+    <section className="overflow-hidden rounded-xl border border-indigo-200 bg-gradient-to-br from-indigo-50 to-white dark:border-indigo-400/20 dark:from-indigo-500/15 dark:to-slate-900/60">
+      <div className="flex items-center gap-3 border-b border-indigo-100 px-4 py-3 dark:border-white/5">
+        <span className="inline-flex h-9 w-9 items-center justify-center rounded-lg bg-gradient-to-br from-indigo-500 to-mint-500 text-white shadow-md">
+          <CalendarDays className="h-[18px] w-[18px]" />
+        </span>
+        <div className="min-w-0 flex-1">
+          <div className="text-[14.5px] font-semibold">{t.planner.title}</div>
+          <div className="text-[12.5px] text-slate-500 dark:text-slate-400">{fmt(t.planner.summary, { n: card.sessions, h: card.hours, e: card.exams.length })}</div>
+        </div>
+      </div>
+      <ul className="divide-y divide-indigo-100/70 px-4 dark:divide-white/5">
+        {card.preview.map((p, i) => (
+          <li key={i} className="flex items-center gap-3 py-2.5">
+            <div className="w-20 shrink-0 text-[12px] text-slate-500">
+              <div className="font-medium text-slate-700 first-letter:uppercase dark:text-slate-300">{d.day(p.date).split(",")[0]}</div>
+              <div className="font-mono tabular-nums">{p.start}</div>
+            </div>
+            <div className="min-w-0">
+              <div className="truncate text-[13px] font-semibold text-indigo-700 dark:text-indigo-300">{p.courseName}</div>
+              <div className="truncate text-[13.5px]">{p.title}</div>
+            </div>
+          </li>
+        ))}
+      </ul>
+      <Link href="/planner" className="flex items-center justify-between gap-2 border-t border-indigo-100 px-4 py-3 text-[13.5px] font-semibold text-indigo-600 transition hover:bg-indigo-50 dark:border-white/5 dark:text-indigo-300 dark:hover:bg-white/5">
+        {t.planner.open}
+        <ChevronRight className="h-4 w-4" />
+      </Link>
+      <span className="sr-only">{locale}</span>
+    </section>
+  );
+}
+
 function AtRiskCard({ card }: { card: Extract<Card, { type: "at_risk" }> }) {
   const { t, fmt } = useI18n();
   return (
@@ -460,7 +522,8 @@ function AtRiskCard({ card }: { card: Extract<Card, { type: "at_risk" }> }) {
                     </span>
                   </div>
                   <div className="mt-0.5 text-xs text-slate-500 dark:text-slate-400">
-                    {[s.groupCode, s.courseName].filter(Boolean).join(" · ")} · {unexcused}/{s.maxAbsences} ({fmt(t.cards.limit, { n: s.maxAbsences })})
+                    {s.groupCode ?? "—"} · {fmt(t.cards.semesterOf, { n: unexcused, limit: s.maxAbsences })}
+                    {s.courseName ? ` · ${fmt(t.cards.mostIn, { course: s.courseName })}` : ""}
                   </div>
                   <div className="mt-1.5 h-1.5 overflow-hidden rounded-full bg-slate-100 dark:bg-white/10">
                     <div className={`h-full rounded-full ${critical ? "bg-red-500" : "bg-amber-500"}`} style={{ width: `${Math.max(6, pct)}%` }} />
@@ -497,6 +560,8 @@ export function DataCards({ cards }: { cards: Card[] }) {
             return <FinanceCard key={i} card={c} />;
           case "at_risk":
             return <AtRiskCard key={i} card={c} />;
+          case "plan":
+            return <PlanCard key={i} card={c} />;
           default:
             return null;
         }

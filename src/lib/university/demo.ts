@@ -5,10 +5,12 @@
  */
 import bcrypt from "bcryptjs";
 import { config } from "@/lib/config";
+import { BELLS } from "@/lib/bells";
 import { addDays, campusNow, weekdayOf, weekParity } from "./time";
-import { buildAttendanceSummary, letterFromScore } from "./attendance-math";
+import { buildAttendanceSummary, letterFromScore, semesterSummary } from "./attendance-math";
 import type {
   Assignment,
+  Exam,
   AttendanceRecord,
   AttendanceSummary,
   CampusUser,
@@ -67,17 +69,7 @@ function users(): DemoUserRecord[] {
   return usersCache;
 }
 
-/**
- * Звонки СКУ: пара = 2 урока по 50 минут, между уроками и парами — перемена 10 минут,
- * обед 12:20–12:50. В скобках — уроки внутри пары.
- */
-const BELLS: Record<number, [string, string]> = {
-  1: ["08:30", "10:20"], // 08:30–09:20, 09:30–10:20
-  2: ["10:30", "12:20"], // 10:30–11:20, 11:30–12:20 → обед до 12:50
-  3: ["12:50", "14:40"], // 12:50–13:40, 13:50–14:40
-  4: ["14:50", "16:40"], // 14:50–15:40, 15:50–16:40
-  5: ["16:50", "18:40"], // 16:50–17:40, 17:50–18:40
-};
+// звонки СКУ — общие для всего приложения (src/lib/bells.ts)
 
 interface Slot {
   group: string;
@@ -160,27 +152,60 @@ const ROOM_ALIASES: Record<string, string[]> = {
   Спортзал: ["спортзал", "спорт", "gym", "спортзал"],
 };
 
+/** Пропуски Айданы по дисциплинам (в уроках). Итого за семестр: 37, из них 4 уважительных → 33 из 40. */
 const ATTENDANCE_RAW = [
-  { courseName: "Физика", totalLessons: 75, held: 56, absences: 7, excused: 1, maxAbsences: 8 },
-  { courseName: "Математический анализ", totalLessons: 60, held: 44, absences: 2, excused: 0, maxAbsences: 12 },
-  { courseName: "Программирование на Python", totalLessons: 45, held: 33, absences: 0, excused: 0, maxAbsences: 9 },
-  { courseName: "Базы данных", totalLessons: 45, held: 30, absences: 4, excused: 2, maxAbsences: 9 },
-  { courseName: "Английский язык", totalLessons: 45, held: 28, absences: 1, excused: 0, maxAbsences: 9 },
-  { courseName: "Казахский язык", totalLessons: 30, held: 20, absences: 4, excused: 0, maxAbsences: 6 },
-  { courseName: "История Казахстана", totalLessons: 15, held: 8, absences: 0, excused: 0, maxAbsences: 3 },
-  { courseName: "Физическая культура", totalLessons: 30, held: 10, absences: 1, excused: 1, maxAbsences: 6 },
+  { courseName: "Физика", totalLessons: 75, held: 56, absences: 12, excused: 1 },
+  { courseName: "Математический анализ", totalLessons: 60, held: 44, absences: 6, excused: 0 },
+  { courseName: "Программирование на Python", totalLessons: 45, held: 33, absences: 2, excused: 0 },
+  { courseName: "Базы данных", totalLessons: 45, held: 30, absences: 7, excused: 2 },
+  { courseName: "Английский язык", totalLessons: 45, held: 28, absences: 3, excused: 0 },
+  { courseName: "Казахский язык", totalLessons: 30, held: 20, absences: 6, excused: 0 },
+  { courseName: "История Казахстана", totalLessons: 15, held: 8, absences: 0, excused: 0 },
+  { courseName: "Физическая культура", totalLessons: 30, held: 10, absences: 1, excused: 1 },
 ];
 
-/** Журнал групп для преподавателя (вымышленные студенты). */
+/**
+ * Журнал групп для преподавателя (вымышленные студенты): пропуски по физике
+ * + пропуски по остальным дисциплинам (others / othersExcused) — для общего лимита за семестр.
+ */
 const GROUP_ATTENDANCE_RAW = [
-  { id: "demo-student-1", studentName: "Айдана Нурланова", groupCode: "ИС-22", courseName: "Физика", totalLessons: 75, held: 56, absences: 7, excused: 1, maxAbsences: 8 },
-  { id: "demo-student-2", studentName: "Ерлан Сапаров", groupCode: "ИС-22", courseName: "Физика", totalLessons: 75, held: 56, absences: 10, excused: 1, maxAbsences: 8 },
-  { id: "demo-student-3", studentName: "Мария Ким", groupCode: "ИС-22", courseName: "Физика", totalLessons: 75, held: 56, absences: 2, excused: 0, maxAbsences: 8 },
-  { id: "demo-student-4", studentName: "Тимур Абенов", groupCode: "ИС-22", courseName: "Физика", totalLessons: 75, held: 56, absences: 6, excused: 0, maxAbsences: 8 },
-  { id: "demo-student-5", studentName: "Алина Жакупова", groupCode: "ВТ-23", courseName: "Физика", totalLessons: 60, held: 40, absences: 8, excused: 2, maxAbsences: 8 },
-  { id: "demo-student-6", studentName: "Денис Орлов", groupCode: "ВТ-23", courseName: "Физика", totalLessons: 60, held: 40, absences: 9, excused: 0, maxAbsences: 8 },
-  { id: "demo-student-7", studentName: "Асель Муратова", groupCode: "ВТ-23", courseName: "Физика", totalLessons: 60, held: 40, absences: 1, excused: 1, maxAbsences: 8 },
+  { id: "demo-student-1", studentName: "Айдана Нурланова", groupCode: "ИС-22", courseName: "Физика", totalLessons: 75, held: 56, absences: 12, excused: 1, others: 25, othersExcused: 3 }, // 33/40 — предупреждение
+  { id: "demo-student-2", studentName: "Ерлан Сапаров", groupCode: "ИС-22", courseName: "Физика", totalLessons: 75, held: 56, absences: 10, excused: 1, others: 31, othersExcused: 0 }, // 40/40 — лимит
+  { id: "demo-student-3", studentName: "Мария Ким", groupCode: "ИС-22", courseName: "Физика", totalLessons: 75, held: 56, absences: 2, excused: 0, others: 8, othersExcused: 0 }, // 10/40
+  { id: "demo-student-4", studentName: "Тимур Абенов", groupCode: "ИС-22", courseName: "Физика", totalLessons: 75, held: 56, absences: 6, excused: 0, others: 28, othersExcused: 2 }, // 32/40 — предупреждение
+  { id: "demo-student-5", studentName: "Алина Жакупова", groupCode: "ВТ-23", courseName: "Физика", totalLessons: 60, held: 40, absences: 8, excused: 2, others: 20, othersExcused: 0 }, // 26/40
+  { id: "demo-student-6", studentName: "Денис Орлов", groupCode: "ВТ-23", courseName: "Физика", totalLessons: 60, held: 40, absences: 9, excused: 0, others: 33, othersExcused: 1 }, // 41/40 — лимит
+  { id: "demo-student-7", studentName: "Асель Муратова", groupCode: "ВТ-23", courseName: "Физика", totalLessons: 60, held: 40, absences: 1, excused: 1, others: 4, othersExcused: 0 }, // 4/40
 ];
+
+/** Распределяет total по строкам пропорционально весам (метод наибольших остатков). */
+function distribute(total: number, weights: number[]): number[] {
+  const sum = weights.reduce((s, w) => s + w, 0) || 1;
+  const raw = weights.map((w) => (w / sum) * total);
+  const out = raw.map(Math.floor);
+  let left = total - out.reduce((s, n) => s + n, 0);
+  raw
+    .map((r, i) => ({ i, frac: r - Math.floor(r) }))
+    .sort((a, b) => b.frac - a.frac)
+    .forEach(({ i }) => {
+      if (left-- > 0) out[i] += 1;
+    });
+  return out;
+}
+
+/** Пропуски студента по всем дисциплинам (с учётом QR-отметок). */
+function studentRows(studentId: string) {
+  const own = GROUP_ATTENDANCE_RAW.find((g) => g.id === studentId);
+  if (!own || own.id === "demo-student-1") return ATTENDANCE_RAW.map((r) => withLog(studentId, r.courseName, r));
+  const others = ATTENDANCE_RAW.filter((r) => r.courseName !== own.courseName);
+  const abs = distribute(own.others, others.map((r) => r.absences));
+  const exc = distribute(own.othersExcused, others.map((r) => r.excused || 0.01));
+  return ATTENDANCE_RAW.map((r) => {
+    if (r.courseName === own.courseName) return withLog(studentId, r.courseName, { ...r, held: own.held, totalLessons: own.totalLessons, absences: own.absences, excused: own.excused });
+    const i = others.indexOf(r);
+    return withLog(studentId, r.courseName, { ...r, absences: abs[i], excused: Math.min(abs[i], exc[i]) });
+  });
+}
 
 /** Демо-аккаунты одногруппников (пароль тот же: Demo2026!). */
 const DEMO_CLASSMATES = GROUP_ATTENDANCE_RAW.filter((s) => s.id !== "demo-student-1").map((s, i) => ({
@@ -342,12 +367,56 @@ export class DemoProvider implements UniversityProvider {
 
   async getAttendance(user: CampusUser): Promise<AttendanceSummary[]> {
     if (user.role !== "student") return [];
-    return ATTENDANCE_RAW.map((row) => {
-      // у одногруппников своя посещаемость по физике
-      const own = GROUP_ATTENDANCE_RAW.find((g) => g.id === user.id && g.courseName === row.courseName);
-      const base = own ? { ...row, totalLessons: own.totalLessons, held: own.held, absences: own.absences, excused: own.excused, maxAbsences: own.maxAbsences } : row;
-      return buildAttendanceSummary(withLog(user.id, row.courseName, base));
+    return studentRows(user.id).map(buildAttendanceSummary);
+  }
+
+  /** Сессия начинается через 18 дней: экзамен раз в 3 дня, в 09:00. */
+  async getExams(user: CampusUser): Promise<Exam[]> {
+    if (user.role !== "student") return [];
+    const start = addDays(campusNow().date, 18);
+    const rooms = ["301", "234", "412", "105", "215", "118", "220"];
+    return GRADES_RAW.map((g, i) => ({
+      courseName: g.courseName,
+      date: addDays(start, i * 3),
+      start: "09:00",
+      room: rooms[i % rooms.length],
+      building: i % 3 === 1 ? "Корпус Б" : i % 3 === 2 ? "IT-корпус" : "Главный корпус",
+    }));
+  }
+
+  /** Серия дней без пропусков: базовое значение + QR-отметки (присутствие продлевает, пропуск обнуляет). */
+  async getPresenceStreak(user: CampusUser): Promise<number> {
+    const base: Record<string, number> = {
+      "demo-student-1": 4,
+      "demo-student-2": 0,
+      "demo-student-3": 12,
+      "demo-student-4": 2,
+      "demo-student-5": 6,
+      "demo-student-6": 0,
+      "demo-student-7": 21,
+    };
+    let streak = base[user.id] ?? 3;
+    const days = new Map<string, number>();
+    for (const r of attendanceLog.values()) if (r.studentId === user.id) days.set(r.date, Math.max(days.get(r.date) ?? 0, r.missedHours));
+    for (const [, missed] of [...days].sort(([a], [b]) => a.localeCompare(b))) streak = missed > 0 ? 0 : streak + 1;
+    return streak;
+  }
+
+  /** Рейтинг групп факультета по посещаемости (демо: две «живые» группы + три условные). */
+  async getGroupRanking(): Promise<{ groupCode: string; attendancePercent: number; students: number }[]> {
+    const live = ["ИС-22", "ВТ-23"].map((groupCode) => {
+      const members = GROUP_ATTENDANCE_RAW.filter((s) => s.groupCode === groupCode);
+      const pct = members.map((m) => {
+        const rows = studentRows(m.id);
+        const held = rows.reduce((s, r) => s + r.held, 0);
+        const abs = rows.reduce((s, r) => s + r.absences, 0);
+        return held ? ((held - abs) / held) * 100 : 100;
+      });
+      return { groupCode, attendancePercent: Math.round((pct.reduce((s, p) => s + p, 0) / pct.length) * 10) / 10, students: members.length };
     });
+    return [...live, { groupCode: "ИС-23", attendancePercent: 91.4, students: 24 }, { groupCode: "ПИ-22", attendancePercent: 88.2, students: 21 }, { groupCode: "ВТ-22", attendancePercent: 84.7, students: 19 }].sort(
+      (a, b) => b.attendancePercent - a.attendancePercent,
+    );
   }
 
   async getGroupRoster(groupCode: string): Promise<{ id: string; name: string }[]> {
@@ -404,20 +473,27 @@ export class DemoProvider implements UniversityProvider {
 
   async getStudentsAtRisk(teacher: CampusUser): Promise<StudentRisk[]> {
     if (teacher.role !== "teacher") return [];
-    const taught = new Set(SLOTS.filter((s) => s.teacher === teacher.fullName).map((s) => `${s.group}|${s.course}`));
-    return GROUP_ATTENDANCE_RAW.filter((r) => taught.has(`${r.groupCode}|${r.courseName}`))
-      .map((r) => ({ r, s: buildAttendanceSummary(withLog(r.id, r.courseName, r)) }))
-      .filter(({ s }) => s.status !== "ok")
-      .map(({ r, s }) => ({
+    // студенты групп, у которых преподаватель ведёт занятия; лимит — общий за семестр
+    const groups = new Set(SLOTS.filter((s) => s.teacher === teacher.fullName).map((s) => s.group));
+    return GROUP_ATTENDANCE_RAW.filter((r) => groups.has(r.groupCode))
+      .map((r) => {
+        const rows = studentRows(r.id);
+        const sem = semesterSummary(rows);
+        const held = rows.reduce((s, x) => s + x.held, 0);
+        const top = [...rows].sort((a, b) => b.absences - a.absences)[0];
+        return { r, sem, held, top };
+      })
+      .filter(({ sem }) => sem.status !== "ok")
+      .map(({ r, sem, held, top }) => ({
         studentName: r.studentName,
         groupCode: r.groupCode,
-        courseName: r.courseName,
-        absences: s.absences,
-        excused: s.excused,
-        maxAbsences: s.maxAbsences,
-        remainingBeforeLimit: s.remainingBeforeLimit,
-        attendancePercent: s.attendancePercent,
-        status: s.status as StudentRisk["status"],
+        courseName: top?.courseName ?? null,
+        absences: sem.absences,
+        excused: sem.excused,
+        maxAbsences: sem.limit,
+        remainingBeforeLimit: sem.remaining,
+        attendancePercent: held ? Math.round(((held - sem.absences) / held) * 1000) / 10 : 100,
+        status: sem.status as StudentRisk["status"],
       }))
       .sort((a, b) => a.remainingBeforeLimit - b.remainingBeforeLimit);
   }

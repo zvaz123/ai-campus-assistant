@@ -6,7 +6,7 @@ import type { Locale } from "@/lib/i18n/locales";
 import { LOCALE_TAGS } from "@/lib/i18n/locales";
 import { config } from "@/lib/config";
 import { admissionRating, examNeeded, letterFor, SCALE, weightedGpa } from "@/lib/grading";
-import type { Assignment, AttendanceSummary, CampusUser, FinanceStatus, GradeRecord, Lesson, Room, StudentRisk } from "@/lib/university/types";
+import type { Assignment, AttendanceSummary, CampusUser, FinanceStatus, GradeRecord, Lesson, Room, SemesterAttendance, StudentRisk } from "@/lib/university/types";
 import type { DataResult } from "./data-tools";
 import type { Intent } from "./types";
 
@@ -53,14 +53,14 @@ const firstName = (u: CampusUser) => {
 };
 
 // ---------- посещаемость ----------
-function absences(n: number, locale: Locale): string {
+export function absences(n: number, locale: Locale): string {
   if (locale === "ru") return `${n} ${pluralRu(n, ["пропуск", "пропуска", "пропусков"])}`;
   if (locale === "kk") return `${n} сабақ`;
   return `${n} ${n === 1 ? "absence" : "absences"}`;
 }
 
 /** Пропуски считаются в уроках (академических часах); пара = hoursPerPair уроков. «7» → «3,5 пары». */
-function pairs(n: number, locale: Locale): string {
+export function pairs(n: number, locale: Locale): string {
   const x = n / config.hoursPerPair;
   const whole = Number.isInteger(x);
   const num = new Intl.NumberFormat(locale === "en" ? "en-US" : "ru-RU", { maximumFractionDigits: 1 }).format(x);
@@ -69,42 +69,53 @@ function pairs(n: number, locale: Locale): string {
   return `${num} ${x === 1 ? "class" : "classes"}`;
 }
 
-function attendanceFocus(f: AttendanceSummary, locale: Locale): string {
-  const exc = f.excused;
-  const r = f.remainingBeforeLimit;
-  const pa = f.absences ? ` (${pairs(f.absences, locale)})` : "";
+/** Итог по семестру: «33 из 40, осталось 7 (3,5 пары)» + предупреждение. Лимит общий по всем дисциплинам. */
+export function semesterText(sem: SemesterAttendance, locale: Locale): string {
+  const r = sem.remaining;
   const pr = r ? ` (${pairs(r, locale)})` : "";
   if (locale === "ru") {
-    let s = `По дисциплине «${f.courseName}» зафиксировано **${absences(f.absences, "ru")}**${pa}${exc ? `, из них ${exc} по уважительной причине` : ""}. Посещаемость — **${f.attendancePercent}%**.`;
-    if (f.status === "critical") s += " ⛔ Лимит неуважительных пропусков исчерпан — обратитесь в деканат по поводу отработки.";
-    else if (f.status === "warning") s += ` ⚠️ До лимита осталось всего **${r}**${pr} — постарайтесь не пропускать занятия.`;
-    else s += ` До лимита ещё ${absences(r, "ru")}${pr}.`;
-    return `${s} Напомним: пропуск пары — ${absences(config.hoursPerPair, "ru")}.`;
+    let s = `За семестр — **${sem.unexcused} из ${sem.limit}** неуважительных пропусков${sem.excused ? ` (ещё ${sem.excused} по уважительной причине не считаются)` : ""}.`;
+    if (sem.status === "critical") s += " ⛔ Лимит на семестр исчерпан — срочно обратитесь в деканат по поводу отработки.";
+    else if (sem.status === "warning") s += ` ⚠️ Осталось всего **${absences(r, "ru")}**${pr} — постарайтесь больше не пропускать.`;
+    else s += ` Осталось ${absences(r, "ru")}${pr} ✅`;
+    return s;
   }
   if (locale === "kk") {
-    let s = `«${f.courseName}» пәні бойынша **${f.absences} сабақ қалдырылған**${pa}${exc ? `, оның ішінде ${exc} — дәлелді себеппен` : ""}. Қатысу — **${f.attendancePercent}%**.`;
-    if (f.status === "critical") s += " ⛔ Дәлелсіз қалдыру шегі таусылды — пысықтау бойынша деканатқа хабарласыңыз.";
-    else if (f.status === "warning") s += ` ⚠️ Шекке дейін тек **${r}**${pr} қалды.`;
-    else s += ` Шекке дейін ${r} сабақ${pr} қалды.`;
-    return `${s} Еске салу: бір параны қалдыру — ${config.hoursPerPair} сабақ.`;
+    let s = `Семестр бойы — **${sem.limit}-ден ${sem.unexcused}** дәлелсіз қалдырылған сабақ${sem.excused ? ` (дәлелді себеппен тағы ${sem.excused} — есептелмейді)` : ""}.`;
+    if (sem.status === "critical") s += " ⛔ Семестрлік шек таусылды — пысықтау бойынша деканатқа тез хабарласыңыз.";
+    else if (sem.status === "warning") s += ` ⚠️ Тек **${r} сабақ**${pr} қалды.`;
+    else s += ` ${r} сабақ${pr} қалды ✅`;
+    return s;
   }
-  let s = `You have **${absences(f.absences, "en")}**${pa} in “${f.courseName}”${exc ? `, ${exc} excused` : ""}. Attendance: **${f.attendancePercent}%**.`;
-  if (f.status === "critical") s += " ⛔ You have reached the unexcused absence limit — contact the dean's office about make-up classes.";
-  else if (f.status === "warning") s += ` ⚠️ Only **${r}**${pr} left before the limit.`;
-  else s += ` ${r}${pr} more before the limit.`;
-  return `${s} Note: missing one class counts as ${config.hoursPerPair} absences.`;
+  let s = `This semester: **${sem.unexcused} of ${sem.limit}** unexcused absences${sem.excused ? ` (${sem.excused} excused ones don't count)` : ""}.`;
+  if (sem.status === "critical") s += " ⛔ The semester limit is reached — contact the dean's office about make-up classes right away.";
+  else if (sem.status === "warning") s += ` ⚠️ Only **${r}**${pr} left.`;
+  else s += ` ${r}${pr} left ✅`;
+  return s;
 }
 
-function attendanceAll(items: AttendanceSummary[], locale: Locale): string {
-  const total = items.reduce((a, i) => a + i.absences, 0);
-  const exc = items.reduce((a, i) => a + i.excused, 0);
-  const risky = items.filter((i) => i.status !== "ok").map((i) => `«${i.courseName}» (${i.absences})`);
+function attendanceFocus(f: AttendanceSummary, sem: SemesterAttendance | null, locale: Locale): string {
+  const exc = f.excused;
+  const pa = f.absences ? ` (${pairs(f.absences, locale)})` : "";
+  const tail = sem ? ` ${semesterText(sem, locale)}` : "";
+  if (locale === "ru")
+    return `По дисциплине «${f.courseName}» — **${absences(f.absences, "ru")}**${pa}${exc ? `, из них ${exc} по уважительной причине` : ""}. Посещаемость — **${f.attendancePercent}%**.${tail} Лимит общий на все предметы, пропуск пары — ${absences(config.hoursPerPair, "ru")}.`;
+  if (locale === "kk")
+    return `«${f.courseName}» пәні бойынша **${f.absences} сабақ қалдырылған**${pa}${exc ? `, оның ішінде ${exc} — дәлелді себеппен` : ""}. Қатысу — **${f.attendancePercent}%**.${tail} Шек барлық пәндерге ортақ, бір параны қалдыру — ${config.hoursPerPair} сабақ.`;
+  return `You have **${absences(f.absences, "en")}**${pa} in “${f.courseName}”${exc ? `, ${exc} excused` : ""}. Attendance: **${f.attendancePercent}%**.${tail} The limit is shared by all courses; missing a class counts as ${config.hoursPerPair}.`;
+}
+
+function attendanceAll(items: AttendanceSummary[], sem: SemesterAttendance | null, locale: Locale): string {
+  const s = sem ?? null;
+  const top = [...items].sort((a, b) => b.absences - a.absences).filter((i) => i.absences > 0).slice(0, 2);
+  const topText = top.map((i) => `«${i.courseName}» (${i.absences})`).join(", ");
+  const head = s ? semesterText(s, locale) : "";
   const t: L = {
-    ru: `Всего пропусков за семестр: **${total}** (по уважительной причине — ${exc}).${risky.length ? ` ⚠️ Близко к лимиту: ${risky.join(", ")}.` : " Все дисциплины в пределах нормы ✅"} Подробности по каждому предмету — в карточке ниже.`,
-    kk: `Семестр бойы барлығы **${total}** сабақ қалдырылған (дәлелді себеппен — ${exc}).${risky.length ? ` ⚠️ Шекке жақын: ${risky.join(", ")}.` : " Барлық пәндер бойынша норма сақталған ✅"} Әр пән бойынша толығырақ — төмендегі карточкада.`,
-    en: `Total absences this semester: **${total}** (${exc} excused).${risky.length ? ` ⚠️ Close to the limit: ${risky.join(", ")}.` : " All courses are within the limit ✅"} See the card below for details.`,
+    ru: `${head}${topText ? ` Больше всего пропусков: ${topText}.` : ""} По предметам — в карточке ниже.`,
+    kk: `${head}${topText ? ` Ең көп қалдырылғаны: ${topText}.` : ""} Пәндер бойынша — төмендегі карточкада.`,
+    en: `${head}${topText ? ` Most absences: ${topText}.` : ""} Per-course details are in the card below.`,
   };
-  return t[locale];
+  return t[locale].trim();
 }
 
 // ---------- расписание ----------
@@ -407,7 +418,9 @@ export function renderData(intent: Intent, data: DataResult, user: CampusUser, l
       const card = data.cards.find((c) => c.type === "attendance");
       const items = card && card.type === "attendance" ? card.items : [];
       if (!items.length) return ({ ru: "Данные о посещаемости пока не загружены.", kk: "Қатысу туралы деректер әлі жүктелмеген.", en: "Attendance data is not available yet." } as L)[locale];
-      return f.focus ? attendanceFocus(f.focus as AttendanceSummary, locale) : attendanceAll(items, locale);
+      const sem = card && card.type === "attendance" ? (card.semester ?? null) : null;
+      const focusRow = f.focus ? items.find((i) => i.courseName === (f.focus as { courseName: string }).courseName) : null;
+      return focusRow ? attendanceFocus(focusRow, sem, locale) : attendanceAll(items, sem, locale);
     }
     case "grades": {
       const card = data.cards.find((c) => c.type === "grades");
@@ -423,6 +436,19 @@ export function renderData(intent: Intent, data: DataResult, user: CampusUser, l
       return homeworkText((f.items as Assignment[]) ?? [], (f.course as string) ?? null, locale, user.role);
     case "finance":
       return financeText((f.finance as FinanceStatus) ?? null, locale);
+    case "study_plan": {
+      const exams = (f.exams as { courseName: string; date: string }[]) ?? [];
+      if (!exams.length)
+        return ({ ru: "Расписание сессии пока не опубликовано — как только появятся даты экзаменов, составлю план подготовки.", kk: "Сессия кестесі әлі жарияланбаған — емтихан күндері шыққанда дайындық жоспарын құрамын.", en: "The exam timetable isn't published yet — once exam dates appear I'll build your study plan." } as L)[locale];
+      const first = exams[0];
+      const n = Number(f.studySessions ?? 0);
+      const h = Number(f.studyHours ?? 0);
+      return ({
+        ru: `Сессия начинается ${ruOnDate(first.date)} — первый экзамен «${first.courseName}». Я нашёл свободные окна в расписании и составил план: **${n} занятий** (≈${h} ч) до последнего экзамена. Слабым предметам — больше занятий, накануне каждого экзамена — итоговое повторение. Полный план по дням и экспорт в календарь — на странице «План подготовки».`,
+        kk: `Сессия ${fmtDate(first.date, "kk")} басталады — бірінші емтихан «${first.courseName}». Кестедегі бос уақытты тауып, жоспар құрдым: соңғы емтиханға дейін **${n} сабақ** (≈${h} сағ). Әлсіз пәндерге көбірек уақыт, әр емтиханның алдында — қорытынды қайталау. Толық жоспар және күнтізбеге экспорт — «Дайындық жоспары» бетінде.`,
+        en: `Exams start on ${fmtDate(first.date, "en")} — first is “${first.courseName}”. I found free slots in your timetable and built a plan: **${n} sessions** (≈${h} h) until the last exam. Weaker courses get more time, and there's a final review before each exam. The full day-by-day plan with calendar export is on the “Study plan” page.`,
+      } as L)[locale];
+    }
     default:
       return "";
   }

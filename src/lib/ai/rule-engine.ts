@@ -54,7 +54,7 @@ export async function runRuleEngine(ctx: EngineContext, user: CampusUser, provid
   if (DATA_INTENTS.includes(nlu.intent)) {
     emit({ type: "stage", key: "data" });
     t = performance.now();
-    const data = await fetchData(nlu.intent, nlu.entities, user, provider);
+    const data = await fetchData(nlu.intent, nlu.entities, user, provider, ctx.locale);
     trace.push({ key: "data", status: "ok", ms: ms(t), detail: data.detail });
     t = performance.now();
     reply = renderData(nlu.intent, data, user, ctx.locale);

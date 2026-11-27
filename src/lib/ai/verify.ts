@@ -18,8 +18,9 @@ function requiredFacts(intent: Intent, data: DataResult): string[] {
     case "attendance": {
       const focus = f.focus as AttendanceSummary | null;
       if (focus) return [String(focus.absences)];
-      const totals = f.totals as { absences: number } | undefined;
-      return totals ? [String(totals.absences)] : [];
+      // главный факт — неуважительные пропуски за семестр (лимит общий на все дисциплины)
+      const semester = f.semester as { unexcused: number } | undefined;
+      return semester ? [String(semester.unexcused)] : [];
     }
     case "current_class": {
       const lesson = f.lesson as Lesson | null;

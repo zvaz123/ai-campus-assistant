@@ -6,6 +6,7 @@ import type {
   GradeRecord,
   Lesson,
   Room,
+  SemesterAttendance,
   StudentRisk,
 } from "@/lib/university/types";
 
@@ -22,6 +23,7 @@ export const INTENTS = [
   "homework",
   "finance",
   "admin_info",
+  "study_plan",
   "general",
 ] as const;
 export type Intent = (typeof INTENTS)[number];
@@ -34,6 +36,7 @@ export const DATA_INTENTS: Intent[] = [
   "room_location",
   "homework",
   "finance",
+  "study_plan",
 ];
 
 export interface Entities {
@@ -52,7 +55,7 @@ export interface NluResult {
 }
 
 export type Card =
-  | { type: "attendance"; items: AttendanceSummary[]; focus?: string | null }
+  | { type: "attendance"; items: AttendanceSummary[]; focus?: string | null; semester?: SemesterAttendance }
   | { type: "grades"; items: GradeRecord[]; focus?: string | null }
   | { type: "schedule"; date: string; lessons: Lesson[]; highlightPeriod?: number | null; role: "student" | "teacher" }
   | {
@@ -66,7 +69,8 @@ export type Card =
   | { type: "homework"; items: Assignment[]; focus?: string | null }
   | { type: "rooms"; items: Room[]; query: string }
   | { type: "finance"; data: FinanceStatus }
-  | { type: "at_risk"; items: StudentRisk[] };
+  | { type: "at_risk"; items: StudentRisk[] }
+  | { type: "plan"; exams: { courseName: string; date: string; start: string }[]; preview: { date: string; start: string; end: string; kind: string; courseName: string; title: string }[]; sessions: number; hours: number };
 
 export interface Source {
   n: number;

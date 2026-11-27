@@ -97,6 +97,10 @@ export const config = {
   get hoursPerPair(): number {
     return Math.max(1, int(process.env.HOURS_PER_PAIR, 2));
   },
+  /** Сколько неуважительных пропусков (уроков) допускается за семестр по всем дисциплинам вместе. */
+  get semesterAbsenceLimit(): number {
+    return Math.max(1, int(process.env.SEMESTER_ABSENCE_LIMIT, 40));
+  },
   get absenceLimitPercent(): number {
     return int(process.env.ABSENCE_LIMIT_PERCENT, 20);
   },

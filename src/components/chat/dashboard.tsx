@@ -161,30 +161,28 @@ export function Dashboard({
           <span className="flex items-center gap-1.5 text-[11.5px] font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">
             <ClipboardCheck className="h-3.5 w-3.5 text-orange-500" aria-hidden /> {t.dash.absences}
           </span>
-          {data.attendance.worst && data.attendance.worst.status !== "ok" ? (
-            (() => {
-              const w = data.attendance.worst;
-              const used = Math.max(0, w.absences - w.excused) / Math.max(1, w.maxAbsences);
-              const crit = w.status === "critical";
-              return (
-                <span className="mt-3 flex items-center gap-3">
-                  <Ring value={used} tone={crit ? "stroke-red-500" : "stroke-orange-500"} />
-                  <span className="min-w-0">
-                    <span className="block text-[11.5px] text-slate-500 dark:text-slate-400">{t.dash.closest}</span>
-                    <span className="block truncate text-[15px] font-semibold text-slate-900 dark:text-white">{w.courseName}</span>
-                    <span className={`block text-[12.5px] font-semibold ${crit ? "text-red-600 dark:text-red-400" : "text-orange-600 dark:text-orange-300"}`}>
-                      {crit ? t.cards.limitReached : fmt(t.cards.remaining, { n: w.remainingBeforeLimit })}
-                    </span>
+          {(() => {
+            const sem = data.attendance.semester;
+            const crit = sem.status === "critical";
+            const warn = sem.status === "warning";
+            return (
+              <span className="mt-3 flex items-center gap-3">
+                <span className="relative">
+                  <Ring value={sem.unexcused / Math.max(1, sem.limit)} tone={crit ? "stroke-red-500" : warn ? "stroke-orange-500" : "stroke-emerald-500"} />
+                  <span className="absolute inset-0 flex items-center justify-center text-[12px] font-bold tabular-nums">{sem.unexcused}</span>
+                </span>
+                <span className="min-w-0">
+                  <span className="block text-[15px] font-semibold tabular-nums text-slate-900 dark:text-white">{fmt(t.cards.semesterOf, { n: sem.unexcused, limit: sem.limit })}</span>
+                  <span className={`block text-[12.5px] font-semibold ${crit ? "text-red-600 dark:text-red-400" : warn ? "text-orange-600 dark:text-orange-300" : "text-emerald-600 dark:text-emerald-400"}`}>
+                    {crit ? t.cards.limitReached : fmt(t.cards.remaining, { n: sem.remaining })}
                   </span>
                 </span>
-              );
-            })()
-          ) : (
-            <span className="mt-3 flex items-center gap-2 text-[15px] font-medium text-slate-800 dark:text-slate-100">
-              <CircleCheck className="h-5 w-5 text-emerald-500" /> {t.dash.allOk}
-            </span>
-          )}
-          <span className="mt-auto pt-3 text-[12.5px] text-slate-500 dark:text-slate-400">{fmt(t.dash.totalAbsences, { n: data.attendance.totalAbsences })}</span>
+              </span>
+            );
+          })()}
+          <span className="mt-auto truncate pt-3 text-[12.5px] text-slate-500 dark:text-slate-400">
+            {data.attendance.top ? fmt(t.cards.mostIn, { course: `${data.attendance.top.courseName} (${data.attendance.top.absences})` }) : t.dash.allOk}
+          </span>
         </motion.button>
       ) : role === "teacher" && data.studentsAtRisk ? (
         <motion.button {...item(1)} type="button" disabled={busy} onClick={() => onAsk(t.modules.students.query)} className={`${tile} ${glass} hover:border-rose-300 dark:hover:border-rose-400/40`}>

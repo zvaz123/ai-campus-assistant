@@ -213,6 +213,7 @@ UNIVERSITY_API_TOKEN=длинный_секретный_токен
 | `GET /finance?user_id=…` | `{ "finance": { "paymentType": "grant"/"paid", "contractAmount", "paidAmount", "debt", "nextDueDate", "currency": "KZT" } }` или `{ "finance": null }` |
 | `GET /courses?user_id=…` | `{ "items": ["Физика", "Математический анализ", …] }` — названия дисциплин пользователя (для распознавания «по физике») |
 | `GET /teacher/at-risk?user_id=…` *(необязательно)* | `{ "items": [ { "studentName", "groupCode", "courseName", "absences", "excused", "maxAbsences", "remainingBeforeLimit", "attendancePercent", "status": "warning"/"critical" } ] }` — студенты групп преподавателя у лимита пропусков. Если эндпоинта нет, раздел будет пустым |
+| `GET /exams?user_id=…` *(необязательно)* | `{ "items": [ { "courseName", "date": "YYYY-MM-DD", "start": "09:00", "room", "building" } ] }` — расписание сессии для плана подготовки и предупреждений |
 | `GET /groups/roster?group=…` *(необязательно)* | `{ "items": [ { "id", "name" } ] }` — студенты группы для QR-отметки |
 | `POST /attendance/record` *(необязательно)* | тело `{ "items": [ { "studentId", "courseName", "date": "YYYY-MM-DD", "missedHours": 0/1/2 } ] }` — итог пары из QR-отметки: сколько уроков пропущено (пара = 2 урока; повторная запись за ту же дату заменяет предыдущую) |
 | `GET /health` | `200` — шлюз и БД доступны |
@@ -353,6 +354,7 @@ keywords: справка, транскрипт, анықтама, certificate
 | `SEMESTER_START` | нет | начало семестра (числитель/знаменатель) |
 | `ABSENCE_LIMIT_PERCENT` | нет | лимит пропусков, если нет в `course_limits` (20) |
 | `HOURS_PER_PAIR` | нет | уроков (академических часов) в паре: пропуск пары = столько пропусков (2) |
+| `SEMESTER_ABSENCE_LIMIT` | нет | лимит неуважительных пропусков за семестр по всем предметам вместе (40) |
 | `CHAT_RATE_LIMIT_PER_MINUTE` | нет | лимит сообщений (20) |
 | `COOKIE_SECURE` | нет | принудительно `true`/`false` для флага Secure cookie (по умолчанию — авто по HTTPS) |
 

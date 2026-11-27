@@ -10,7 +10,7 @@ import "server-only";
 import { Pool } from "pg";
 import { config } from "@/lib/config";
 import { verifyPassword } from "@/lib/auth/password";
-import { buildAttendanceSummary, letterFromScore } from "./attendance-math";
+import { buildAttendanceSummary, letterFromScore, semesterSummary } from "./attendance-math";
 import { weekdayOf, weekParity } from "./time";
 import type {
   Assignment,
@@ -182,6 +182,38 @@ export class PostgresProvider implements UniversityProvider {
     );
   }
 
+  /** Учебные дни подряд без пропусков — после последнего дня с отметкой 'absent'. */
+  async getPresenceStreak(user: CampusUser): Promise<number> {
+    const rows = await this.q<{ streak: number }>(
+      `WITH days AS (
+         SELECT lesson_date, bool_or(status = 'absent') AS missed
+           FROM ${this.s}.attendance WHERE user_id::text = $1 GROUP BY lesson_date
+       )
+       SELECT COUNT(*)::int AS streak FROM days
+        WHERE lesson_date > COALESCE((SELECT MAX(lesson_date) FROM days WHERE missed), DATE '1900-01-01')`,
+      [user.id],
+    );
+    return Number(rows[0]?.streak ?? 0);
+  }
+
+  /** Рейтинг групп факультета по доле посещённых уроков. */
+  async getGroupRanking(user: CampusUser): Promise<{ groupCode: string; attendancePercent: number; students: number }[]> {
+    const rows = await this.q<{ group_code: string; pct: string; students: number }>(
+      `SELECT u.group_code,
+              ROUND(100.0 * COUNT(*) FILTER (WHERE a.status IN ('present', 'late')) / NULLIF(COUNT(*), 0), 1) AS pct,
+              COUNT(DISTINCT u.id)::int AS students
+         FROM ${this.s}.attendance a
+         JOIN ${this.s}.users u ON u.id::text = a.user_id::text
+        WHERE u.role = 'student' AND u.group_code IS NOT NULL
+          AND ($1::text IS NULL OR u.faculty = $1)
+        GROUP BY u.group_code
+        ORDER BY pct DESC NULLS LAST
+        LIMIT 20`,
+      [user.faculty ?? null],
+    );
+    return rows.map((r) => ({ groupCode: r.group_code, attendancePercent: Number(r.pct ?? 0), students: Number(r.students) }));
+  }
+
   /** Список активных студентов группы (для QR-отметки). */
   async getGroupRoster(groupCode: string): Promise<{ id: string; name: string }[]> {
     const rows = await this.q<{ id: string; full_name: string }>(
@@ -218,60 +250,53 @@ export class PostgresProvider implements UniversityProvider {
     }
   }
 
-  /** Студенты групп и дисциплин преподавателя (по расписанию), близкие к лимиту пропусков. */
+  /**
+   * Студенты групп преподавателя, близкие к общему лимиту пропусков за семестр
+   * (SEMESTER_ABSENCE_LIMIT, по всем дисциплинам; одна строка attendance = один урок).
+   */
   async getStudentsAtRisk(teacher: CampusUser): Promise<StudentRisk[]> {
     if (teacher.role !== "teacher") return [];
     const rows = await this.q<{
       full_name: string;
       group_code: string | null;
-      course_name: string;
       held: number;
       absences: number;
       excused: number;
-      total_lessons: number | null;
-      max_absences: number | null;
+      top_course: string | null;
     }>(
-      `WITH taught AS (
-         SELECT DISTINCT group_code, course_name
-           FROM ${this.s}.schedule
-          WHERE lower(teacher_email) = lower($1)
+      `WITH groups AS (
+         SELECT DISTINCT group_code FROM ${this.s}.schedule WHERE lower(teacher_email) = lower($1)
+       ), per_course AS (
+         SELECT a.user_id::text AS user_id, a.course_name,
+                COUNT(*)::int                                                 AS held,
+                COUNT(*) FILTER (WHERE a.status IN ('absent','excused'))::int AS absences,
+                COUNT(*) FILTER (WHERE a.status = 'excused')::int             AS excused
+           FROM ${this.s}.attendance a
+           JOIN ${this.s}.users u ON u.id::text = a.user_id::text
+          WHERE u.group_code IN (SELECT group_code FROM groups) AND u.role = 'student'
+          GROUP BY a.user_id, a.course_name
        )
-       SELECT u.full_name, u.group_code, a.course_name,
-              COUNT(*)::int                                                 AS held,
-              COUNT(*) FILTER (WHERE a.status IN ('absent','excused'))::int AS absences,
-              COUNT(*) FILTER (WHERE a.status = 'excused')::int             AS excused,
-              MAX(l.total_lessons)                                          AS total_lessons,
-              MAX(l.max_absences)                                           AS max_absences
-         FROM ${this.s}.attendance a
-         JOIN ${this.s}.users u ON u.id::text = a.user_id::text
-         JOIN taught t ON t.group_code = u.group_code AND t.course_name = a.course_name
-         LEFT JOIN ${this.s}.course_limits l ON l.course_name = a.course_name AND l.group_code = u.group_code
-        GROUP BY u.full_name, u.group_code, a.course_name`,
+       SELECT u.full_name, u.group_code,
+              SUM(p.held)::int AS held, SUM(p.absences)::int AS absences, SUM(p.excused)::int AS excused,
+              (ARRAY_AGG(p.course_name ORDER BY p.absences DESC))[1] AS top_course
+         FROM per_course p
+         JOIN ${this.s}.users u ON u.id::text = p.user_id
+        GROUP BY u.full_name, u.group_code`,
       [teacher.email],
     );
     return rows
-      .map((r) => {
-        const s = buildAttendanceSummary({
-          courseName: r.course_name,
-          held: Number(r.held),
-          absences: Number(r.absences),
-          excused: Number(r.excused),
-          totalLessons: r.total_lessons === null ? null : Number(r.total_lessons),
-          maxAbsences: r.max_absences === null ? null : Number(r.max_absences),
-        });
-        return { r, s };
-      })
-      .filter(({ s }) => s.status !== "ok")
-      .map(({ r, s }) => ({
+      .map((r) => ({ r, sem: semesterSummary([{ absences: Number(r.absences), excused: Number(r.excused) }]) }))
+      .filter(({ sem }) => sem.status !== "ok")
+      .map(({ r, sem }) => ({
         studentName: r.full_name,
         groupCode: r.group_code,
-        courseName: r.course_name,
-        absences: s.absences,
-        excused: s.excused,
-        maxAbsences: s.maxAbsences,
-        remainingBeforeLimit: s.remainingBeforeLimit,
-        attendancePercent: s.attendancePercent,
-        status: s.status as StudentRisk["status"],
+        courseName: r.top_course,
+        absences: sem.absences,
+        excused: sem.excused,
+        maxAbsences: sem.limit,
+        remainingBeforeLimit: sem.remaining,
+        attendancePercent: Number(r.held) ? Math.round(((Number(r.held) - sem.absences) / Number(r.held)) * 1000) / 10 : 100,
+        status: sem.status as StudentRisk["status"],
       }))
       .sort((a, b) => a.remainingBeforeLimit - b.remainingBeforeLimit)
       .slice(0, 50);

@@ -5,6 +5,9 @@
  */
 import { config } from "@/lib/config";
 import { admissionRating, examNeeded, SCALE } from "@/lib/grading";
+import { semesterSummary } from "@/lib/university/attendance-math";
+import type { Locale } from "@/lib/i18n/locales";
+import { buildPlan } from "@/lib/planner";
 import type { CampusUser, Lesson, UniversityProvider } from "@/lib/university/types";
 import { addDays, campusNow, resolveDay, toMinutes, weekdayOf } from "@/lib/university/time";
 import type { Card, Entities, Intent } from "./types";
@@ -32,9 +35,28 @@ export async function fetchData(
   entities: Entities,
   user: CampusUser,
   provider: UniversityProvider,
+  locale: Locale = "ru",
 ): Promise<DataResult> {
   const now = campusNow();
   const course = entities.course ?? null;
+
+  if (intent === "study_plan") {
+    if (user.role !== "student") return { ...EMPTY, studentOnly: true, detail: "student_only" };
+    // в чате — быстрый план без ИИ-тем; полный (с темами от ИИ) — на странице /planner
+    const plan = await buildPlan(user, provider, locale, { ai: false });
+    const preview = plan.days.flatMap((d) => d.items).filter((i) => i.kind !== "exam").slice(0, 4);
+    return {
+      facts: {
+        exams: plan.exams,
+        studySessions: plan.sessions,
+        studyHours: plan.hours,
+        firstSessions: preview,
+        note: "The full day-by-day plan (exportable to a calendar) is on the /planner page — tell the student to open it.",
+      },
+      cards: plan.exams.length ? [{ type: "plan", exams: plan.exams, preview, sessions: plan.sessions, hours: plan.hours }] : [],
+      detail: `buildPlan(user) → ${plan.exams.length} exams · ${plan.sessions} sessions`,
+    };
+  }
 
   switch (intent) {
     case "attendance": {
@@ -45,7 +67,7 @@ export async function fetchData(
         const items = course ? all.filter((s) => s.courseName === course) : all;
         return {
           facts: {
-            legend: `studentsAtRisk = students of the teacher's groups close to (warning) or over (critical) the unexcused absence limit. Counts are in academic hours: one class period = ${config.hoursPerPair} lessons.`,
+            legend: `studentsAtRisk = students of the teacher's groups close to (warning) or over (critical) the semester limit of ${config.semesterAbsenceLimit} unexcused absences across ALL courses. Counts are in academic hours: one class period = ${config.hoursPerPair} lessons. courseName = the course with most absences.`,
             course,
             critical: items.filter((s) => s.status === "critical").length,
             warning: items.filter((s) => s.status === "warning").length,
@@ -62,18 +84,29 @@ export async function fetchData(
         absences: 0,
         excused: 0,
       });
-      const withUnexcused = (i: (typeof items)[number]) => ({ ...i, unexcused: Math.max(0, i.absences - i.excused) });
+      const semester = semesterSummary(items);
+      // по дисциплинам — только статистика; лимит общий на семестр
+      const perCourse = (i: (typeof items)[number]) => ({
+        courseName: i.courseName,
+        absences: i.absences,
+        excused: i.excused,
+        unexcused: Math.max(0, i.absences - i.excused),
+        held: i.held,
+        totalLessons: i.totalLessons,
+        attendancePercent: i.attendancePercent,
+      });
       return {
         facts: {
           legend:
             `All counts are in academic hours (lessons): one class period ("пара") = ${config.hoursPerPair} lessons, so missing a whole class = ${config.hoursPerPair} absences and missing half a class = 1. ` +
-            "absences = ALL missed lessons (excused ones included); excused = how many of those absences are excused; unexcused = absences − excused; maxAbsences = limit of UNEXCUSED absences; remainingBeforeLimit = unexcused absences still allowed; held/totalLessons = lessons held so far / in the semester.",
-          focus: focus ? withUnexcused(focus) : null,
+            `There is NO per-course limit: the limit is ${semester.limit} UNEXCUSED absences for the whole semester across ALL courses (semester.remaining = how many are still allowed). ` +
+            "absences = all missed lessons (excused included); excused = with a valid reason (not counted toward the limit).",
+          semester,
+          focus: focus ? perCourse(focus) : null,
           totals,
-          atRisk: items.filter((i) => i.status !== "ok").map((i) => ({ course: i.courseName, remaining: i.remainingBeforeLimit, status: i.status })),
-          items: focus ? undefined : items.map(withUnexcused),
+          items: focus ? undefined : items.map(perCourse),
         },
-        cards: items.length ? [{ type: "attendance", items: sorted, focus: focus?.courseName ?? null }] : [],
+        cards: items.length ? [{ type: "attendance", items: sorted, focus: focus?.courseName ?? null, semester }] : [],
         detail: `getAttendance(user) → ${items.length} rows${focus ? ` · focus=${focus.courseName}` : ""}`,
       };
     }

@@ -7,6 +7,7 @@ import "server-only";
 import { config } from "@/lib/config";
 import type {
   Assignment,
+  Exam,
   AttendanceRecord,
   AttendanceSummary,
   CampusUser,
@@ -84,6 +85,13 @@ export class RestProvider implements UniversityProvider {
     if (teacher.role !== "teacher") return [];
     try {
       return (await call<{ items: StudentRisk[] }>(`/teacher/at-risk?${qs({ user_id: teacher.id })}`)).items ?? [];
+    } catch {
+      return []; // эндпоинт необязательный
+    }
+  }
+  async getExams(user: CampusUser): Promise<Exam[]> {
+    try {
+      return (await call<{ items: Exam[] }>(`/exams?${qs({ user_id: user.id })}`)).items ?? [];
     } catch {
       return []; // эндпоинт необязательный
     }

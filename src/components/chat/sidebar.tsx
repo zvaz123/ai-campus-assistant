@@ -1,7 +1,27 @@
 "use client";
 
 import { AnimatePresence, motion } from "framer-motion";
-import { Bell, BellOff, BellRing, Calculator, Check, ChevronRight, Database, Download, LogOut, MessageSquare, Pencil, QrCode, Share, SquarePen, Trash2, X } from "lucide-react";
+import {
+  Bell,
+  BellOff,
+  BellRing,
+  Calculator,
+  CalendarDays,
+  Check,
+  ChevronRight,
+  Database,
+  Download,
+  LogOut,
+  MessageSquare,
+  Pencil,
+  QrCode,
+  Share,
+  SquarePen,
+  Trash2,
+  Trophy,
+  Wand2,
+  X,
+} from "lucide-react";
 import Link from "next/link";
 import { useState } from "react";
 import { Brand } from "@/components/brand";
@@ -212,37 +232,35 @@ export function Sidebar(p: Props) {
           <EngineSelector value={engine} onChange={onEngine} llmReady={llmReady} />
         </section>
 
-        {user.role === "student" ? (
-          <Link
-            href="/gpa"
-            className="group flex items-center gap-3 rounded-xl bg-gradient-to-br from-indigo-500 to-mint-500 p-3 text-white shadow-lg shadow-indigo-600/25 transition hover:shadow-xl hover:shadow-indigo-500/30"
-          >
-            <span className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-white/15">
-              <Calculator className="h-5 w-5" aria-hidden />
-            </span>
-            <span className="min-w-0 flex-1">
-              <span className="block text-sm font-semibold">{t.gpa.menu}</span>
-              <span className="block text-[12px] text-white/85">{t.gpa.menuDesc}</span>
-            </span>
-            <ChevronRight className="h-4 w-4 shrink-0 transition group-hover:translate-x-0.5" aria-hidden />
-          </Link>
-        ) : null}
-
-        {user.role === "teacher" ? (
-          <Link
-            href="/attendance"
-            className="group flex items-center gap-3 rounded-xl bg-gradient-to-br from-indigo-500 to-indigo-700 p-3 text-white shadow-lg shadow-indigo-600/25 transition hover:shadow-xl hover:shadow-indigo-500/30"
-          >
-            <span className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-white/15">
-              <QrCode className="h-5 w-5" aria-hidden />
-            </span>
-            <span className="min-w-0 flex-1">
-              <span className="block text-sm font-semibold">{t.qr.menu}</span>
-              <span className="block text-[12px] text-indigo-100">{t.qr.menuDesc}</span>
-            </span>
-            <ChevronRight className="h-4 w-4 shrink-0 transition group-hover:translate-x-0.5" aria-hidden />
-          </Link>
-        ) : null}
+        <section>
+          <h2 className={sectionTitle}>{t.tools.title}</h2>
+          <ul className="space-y-1.5">
+            {(user.role === "student"
+              ? [
+                  { href: "/gpa", icon: Calculator, title: t.gpa.menu, desc: t.gpa.menuDesc, tone: "from-indigo-500 to-mint-500" },
+                  { href: "/planner", icon: CalendarDays, title: t.planner.menu, desc: t.planner.menuDesc, tone: "from-sky-500 to-indigo-600" },
+                  { href: "/achievements", icon: Trophy, title: t.ach.menu, desc: t.ach.menuDesc, tone: "from-orange-400 to-rose-500" },
+                ]
+              : [
+                  { href: "/attendance", icon: QrCode, title: t.qr.menu, desc: t.qr.menuDesc, tone: "from-indigo-500 to-indigo-700" },
+                  { href: "/quiz-gen", icon: Wand2, title: t.quiz.menu, desc: t.quiz.menuDesc, tone: "from-fuchsia-500 to-violet-600" },
+                ]
+            ).map(({ href, icon: Icon, title, desc, tone }) => (
+              <li key={href}>
+                <Link href={href} className="group flex items-center gap-3 rounded-xl px-2 py-2 transition hover:bg-white hover:shadow-sm dark:hover:bg-white/5">
+                  <span className={`inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-gradient-to-br text-white shadow-md transition-transform group-hover:scale-110 ${tone}`}>
+                    <Icon className="h-4 w-4" aria-hidden />
+                  </span>
+                  <span className="min-w-0 flex-1">
+                    <span className="block text-sm font-medium text-slate-800 dark:text-slate-200">{title}</span>
+                    <span className="block truncate text-[12.5px] text-slate-500 dark:text-slate-400">{desc}</span>
+                  </span>
+                  <ChevronRight className="h-4 w-4 shrink-0 text-slate-400 transition group-hover:translate-x-0.5" aria-hidden />
+                </Link>
+              </li>
+            ))}
+          </ul>
+        </section>
 
         <section>
           <h2 className={sectionTitle}>{t.modules.title}</h2>

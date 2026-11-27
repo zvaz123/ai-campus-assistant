@@ -1,4 +1,4 @@
-import type { Assignment, AttendanceSummary, Lesson, StudentRisk } from "@/lib/university/types";
+import type { Assignment, AttendanceSummary, Lesson, SemesterAttendance, StudentRisk } from "@/lib/university/types";
 
 /** Сводка для главного экрана и уведомлений (ответ GET /api/dashboard). */
 export interface DashboardData {
@@ -12,7 +12,8 @@ export interface DashboardData {
     date: string | null;
   };
   todayCount: number;
-  attendance: { totalAbsences: number; atRisk: number; worst: AttendanceSummary | null } | null;
+  /** пропуски за семестр (лимит общий) и дисциплина, где их больше всего */
+  attendance: { semester: SemesterAttendance; top: Pick<AttendanceSummary, "courseName" | "absences"> | null } | null;
   deadlines: Assignment[];
   studentsAtRisk: StudentRisk[] | null;
 }

@@ -4,6 +4,7 @@ import { AnimatePresence, motion } from "framer-motion";
 import { ArrowUp, LoaderCircle, Mic, MicOff, Paperclip, Square, X } from "lucide-react";
 import { forwardRef, useEffect, useImperativeHandle, useRef, useState } from "react";
 import { useI18n } from "@/lib/i18n/provider";
+import { MAX_PDF_MB, prepareFile } from "@/components/files";
 import type { AttachmentMeta, AttachmentPayload } from "./types";
 import { useVoice } from "./use-voice";
 
@@ -17,38 +18,6 @@ export interface SendOptions {
 }
 
 const MAX_LEN = 1000;
-const MAX_PDF_MB = 3;
-const MAX_IMAGE_SIDE = 1600;
-
-/** base64 без префикса data: */
-function toBase64(blob: Blob): Promise<string> {
-  return new Promise((resolve, reject) => {
-    const r = new FileReader();
-    r.onload = () => resolve(String(r.result).split(",")[1] ?? "");
-    r.onerror = () => reject(r.error);
-    r.readAsDataURL(blob);
-  });
-}
-
-/** Фото сжимаем в браузере (до 1600 px, JPEG): быстрее отправка и укладываемся в лимит сервера. */
-async function prepareImage(file: File): Promise<{ payload: AttachmentPayload; meta: AttachmentMeta }> {
-  const bitmap = await createImageBitmap(file);
-  const scale = Math.min(1, MAX_IMAGE_SIDE / Math.max(bitmap.width, bitmap.height));
-  const draw = (w: number, h: number) => {
-    const c = document.createElement("canvas");
-    c.width = Math.round(w);
-    c.height = Math.round(h);
-    c.getContext("2d")!.drawImage(bitmap, 0, 0, c.width, c.height);
-    return c;
-  };
-  const big = draw(bitmap.width * scale, bitmap.height * scale);
-  const blob = await new Promise<Blob>((res, rej) => big.toBlob((b) => (b ? res(b) : rej(new Error("encode"))), "image/jpeg", 0.85));
-  const ts = 240 / Math.max(bitmap.width, bitmap.height);
-  const thumb = draw(bitmap.width * ts, bitmap.height * ts).toDataURL("image/jpeg", 0.7);
-  bitmap.close();
-  const name = file.name.replace(/\.[^.]+$/, "") + ".jpg";
-  return { payload: { name, mime: "image/jpeg", data: await toBase64(blob) }, meta: { name, kind: "image", thumb } };
-}
 
 export const Composer = forwardRef<ComposerHandle, { onSend: (text: string, opts?: SendOptions) => void; onStop?: () => void; busy: boolean }>(
   function Composer({ onSend, onStop, busy }, ref) {
@@ -97,16 +66,9 @@ export const Composer = forwardRef<ComposerHandle, { onSend: (text: string, opts
       setFileError(null);
       setPreparing(true);
       try {
-        if (f.type === "application/pdf" || /\.pdf$/i.test(f.name)) {
-          if (f.size > MAX_PDF_MB * 1024 * 1024) return setFileError(fmt(t.chat.attachTooBig, { mb: MAX_PDF_MB }));
-          setFile({ payload: { name: f.name, mime: "application/pdf", data: await toBase64(f) }, meta: { name: f.name, kind: "pdf" } });
-        } else if (f.type.startsWith("image/")) {
-          setFile(await prepareImage(f));
-        } else {
-          setFileError(t.chat.attachType);
-        }
-      } catch {
-        setFileError(t.chat.attachType); // например, HEIC в браузере без поддержки
+        setFile(await prepareFile(f));
+      } catch (e) {
+        setFileError((e as Error).message === "too_big" ? fmt(t.chat.attachTooBig, { mb: MAX_PDF_MB }) : t.chat.attachType);
       } finally {
         setPreparing(false);
         if (picker.current) picker.current.value = "";

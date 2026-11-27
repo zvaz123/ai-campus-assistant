@@ -1,7 +1,7 @@
 "use client";
 
 import { AnimatePresence, motion } from "framer-motion";
-import { ArrowRight, Calculator, CornerDownRight, Menu, QrCode, Sparkles, SquarePen } from "lucide-react";
+import { ArrowRight, Calculator, CalendarDays, CornerDownRight, Menu, QrCode, Sparkles, SquarePen, Trophy, Wand2 } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useRef, useState } from "react";
@@ -17,6 +17,7 @@ import { EngineSwitchCompact } from "./engine-switch";
 import { clearHistory, loadActive, loadChats, MAX_MESSAGES, saveActive, saveChats, titleFrom, type ChatSession } from "./history";
 import { AssistantMessage, ErrorMessage, StreamingMessage, ThinkingMessage, UserBubble } from "./message";
 import { MODULE_ICONS, MODULE_TONES, modulesFor } from "./modules";
+import { MorningButton, ProactiveMessage } from "./proactive";
 import { QuickChips } from "./quick-chips";
 import { Sidebar } from "./sidebar";
 import type { AttachmentPayload, ChatError, ChatMessage } from "./types";
@@ -325,6 +326,14 @@ export function ChatApp({ user, demo, llmReady }: { user: CampusUser; demo: bool
     });
   }
 
+  /** Утренняя сводка: появляется в чате как сообщение бота и сразу озвучивается. */
+  function addBriefing(text: string) {
+    const resp: AssistantResponse = { id: uid(), engine: "rules", intent: "greeting", reply: text, cards: [], sources: [], trace: [], model: null, totalMs: 0 };
+    if (!activeId) setActiveId(uid());
+    setMessages((prev) => [...prev, { id: resp.id, role: "assistant", response: resp, at: Date.now() }]);
+    speak(resp.id, text, locale);
+  }
+
   /** «Повторить» после ошибки — вместе с файлом, если он был. */
   function retryLast(text: string) {
     const lastUser = [...messages].reverse().find((m) => m.role === "user");
@@ -501,7 +510,7 @@ export function ChatApp({ user, demo, llmReady }: { user: CampusUser; demo: bool
         <div ref={scrollRef} className="thin-scroll flex-1 overflow-y-auto overscroll-contain">
           <div className="mx-auto w-full max-w-3xl px-4 py-6 sm:px-6">
             {empty ? (
-              <Welcome user={user} name={displayName(user.fullName)} onAsk={(q) => send(q)} busy={working} dashboard={dashboard} />
+              <Welcome user={user} name={displayName(user.fullName)} onAsk={(q) => send(q)} onBriefing={addBriefing} busy={working} dashboard={dashboard} />
             ) : (
               <div className="space-y-6">
                 {messages.map((m, i) => {
@@ -610,12 +619,14 @@ function Welcome({
   user: u,
   name,
   onAsk,
+  onBriefing,
   busy: isBusy,
   dashboard,
 }: {
   user: CampusUser;
   name: string;
   onAsk: (q: string) => void;
+  onBriefing: (text: string) => void;
   busy: boolean;
   dashboard: { data: DashboardData | null; loading: boolean; error: boolean };
 }) {
@@ -649,50 +660,47 @@ function Welcome({
         {t.chat.intro}
       </motion.p>
 
+      <motion.div initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.22 }} className="mt-4">
+        <MorningButton onBriefing={onBriefing} disabled={isBusy} />
+      </motion.div>
+
+      <div className="mt-6">
+        <ProactiveMessage onAsk={onAsk} busy={isBusy} />
+      </div>
+
       <section className="mt-7" aria-label={t.dash.title}>
         <p className="mb-3 text-[11.5px] font-semibold uppercase tracking-wider text-slate-500">{t.dash.title}</p>
         <Dashboard data={dashboard.data} loading={dashboard.loading} error={dashboard.error} role={u.role} onAsk={onAsk} busy={isBusy} />
       </section>
 
-      {u.role === "student" ? (
-        <motion.div initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.3 }} className="mt-4">
-          <Link
-            href="/gpa"
-            className="group relative flex items-center gap-4 overflow-hidden rounded-2xl bg-gradient-to-r from-indigo-600 via-indigo-500 to-mint-500 p-4 text-white shadow-lg shadow-indigo-600/25 transition hover:shadow-xl"
-          >
-            <span aria-hidden className="absolute -right-6 -top-10 h-32 w-32 rounded-full bg-white/15 blur-2xl" />
-            <span className="relative inline-flex h-12 w-12 shrink-0 items-center justify-center rounded-xl bg-white/20 backdrop-blur">
-              <Calculator className="h-6 w-6" aria-hidden />
-            </span>
-            <span className="relative min-w-0 flex-1">
-              <span className="block text-[16px] font-semibold">{t.gpa.menu}</span>
-              <span className="block text-[13px] text-white/85">{t.gpa.menuDesc}</span>
-            </span>
-            <ArrowRight className="relative h-5 w-5 shrink-0 transition group-hover:translate-x-0.5" aria-hidden />
-          </Link>
-        </motion.div>
-      ) : null}
-
-      {u.role === "teacher" ? (
-        <motion.div initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.3 }} className="mt-4">
-          <Link
-            href="/attendance"
-            className="group relative flex items-center gap-4 overflow-hidden rounded-2xl bg-gradient-to-r from-indigo-600 via-indigo-500 to-mint-500 p-4 text-white shadow-lg shadow-indigo-600/25 transition hover:shadow-xl"
-          >
-            <span aria-hidden className="absolute -right-6 -top-10 h-32 w-32 rounded-full bg-white/15 blur-2xl" />
-            <span className="relative inline-flex h-12 w-12 shrink-0 items-center justify-center rounded-xl bg-white/20 backdrop-blur">
-              <QrCode className="h-6 w-6" aria-hidden />
-            </span>
-            <span className="relative min-w-0 flex-1">
-              <span className="block text-[16px] font-semibold">{t.qr.menu}</span>
-              <span className="block text-[13px] text-white/85">{t.qr.menuDesc}</span>
-            </span>
-            <span className="relative hidden items-center gap-1 rounded-lg bg-white/20 px-3 py-2 text-sm font-semibold backdrop-blur sm:inline-flex">
-              {t.qr.start} <ArrowRight className="h-4 w-4 transition group-hover:translate-x-0.5" aria-hidden />
-            </span>
-          </Link>
-        </motion.div>
-      ) : null}
+      <p className="mb-3 mt-8 text-[11.5px] font-semibold uppercase tracking-wider text-slate-500">{t.tools.title}</p>
+      <div className={`grid gap-2.5 sm:gap-3 ${u.role === "student" ? "grid-cols-1 sm:grid-cols-3" : "grid-cols-1 sm:grid-cols-2"}`}>
+        {(u.role === "student"
+          ? [
+              { href: "/gpa", icon: Calculator, title: t.gpa.menu, desc: t.gpa.menuDesc, tone: "from-indigo-600 via-indigo-500 to-mint-500" },
+              { href: "/planner", icon: CalendarDays, title: t.planner.menu, desc: t.planner.menuDesc, tone: "from-sky-500 via-indigo-500 to-indigo-700" },
+              { href: "/achievements", icon: Trophy, title: t.ach.menu, desc: t.ach.menuDesc, tone: "from-orange-400 via-rose-500 to-fuchsia-600" },
+            ]
+          : [
+              { href: "/attendance", icon: QrCode, title: t.qr.menu, desc: t.qr.menuDesc, tone: "from-indigo-600 via-indigo-500 to-mint-500" },
+              { href: "/quiz-gen", icon: Wand2, title: t.quiz.menu, desc: t.quiz.menuDesc, tone: "from-fuchsia-500 via-violet-600 to-indigo-600" },
+            ]
+        ).map(({ href, icon: Icon, title, desc, tone }, i) => (
+          <motion.div key={href} initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.3 + i * 0.07 }} whileHover={{ y: -3 }}>
+            <Link href={href} className={`group relative flex h-full items-center gap-3 overflow-hidden rounded-2xl bg-gradient-to-br p-4 text-white shadow-lg shadow-indigo-600/20 transition hover:shadow-xl ${tone}`}>
+              <span aria-hidden className="absolute -right-6 -top-10 h-28 w-28 rounded-full bg-white/15 blur-2xl" />
+              <span className="relative inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-white/20 backdrop-blur">
+                <Icon className="h-5 w-5" aria-hidden />
+              </span>
+              <span className="relative min-w-0 flex-1">
+                <span className="block text-[15px] font-semibold leading-tight">{title}</span>
+                <span className="mt-0.5 block text-[12.5px] leading-snug text-white/85">{desc}</span>
+              </span>
+              <ArrowRight className="relative h-4 w-4 shrink-0 transition group-hover:translate-x-0.5" aria-hidden />
+            </Link>
+          </motion.div>
+        ))}
+      </div>
 
       <p className="mb-3 mt-8 text-[11.5px] font-semibold uppercase tracking-wider text-slate-500">{t.modules.title}</p>
       <div className="grid grid-cols-2 gap-2.5 sm:gap-3.5">

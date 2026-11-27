@@ -1,5 +1,26 @@
-import type { AttendanceSummary } from "./types";
+import type { AttendanceSummary, SemesterAttendance } from "./types";
 import { config } from "@/lib/config";
+
+/**
+ * Общий лимит пропусков за семестр по всем дисциплинам (неуважительные, в уроках).
+ * «Предупреждение» — когда до лимита осталось не больше 4 пар (8 пропусков).
+ */
+export function semesterSummary(items: { absences: number; excused: number }[]): SemesterAttendance {
+  const absences = items.reduce((s, i) => s + i.absences, 0);
+  const excused = items.reduce((s, i) => s + i.excused, 0);
+  const unexcused = Math.max(0, absences - excused);
+  const limit = config.semesterAbsenceLimit;
+  const remaining = Math.max(0, limit - unexcused);
+  const warnAt = Math.max(config.hoursPerPair * 2, Math.round(limit * 0.2));
+  return {
+    absences,
+    excused,
+    unexcused,
+    limit,
+    remaining,
+    status: unexcused >= limit ? "critical" : remaining <= warnAt ? "warning" : "ok",
+  };
+}
 
 /** Единая формула посещаемости — используется всеми провайдерами. */
 export function buildAttendanceSummary(input: {

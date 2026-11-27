@@ -32,6 +32,7 @@ export interface Lesson {
   note?: string | null;
 }
 
+/** Пропуски по одной дисциплине (статистика; лимит действует на весь семестр — см. SemesterAttendance). */
 export interface AttendanceSummary {
   courseName: string;
   totalLessons: number; // всего занятий в семестре
@@ -39,8 +40,22 @@ export interface AttendanceSummary {
   absences: number; // всего пропусков
   excused: number; // из них по уважительной причине
   attendancePercent: number;
-  maxAbsences: number; // лимит неуважительных пропусков
+  /** устаревшие поля лимита по дисциплине (оставлены для совместимости REST-контракта) */
+  maxAbsences: number;
   remainingBeforeLimit: number;
+  status: "ok" | "warning" | "critical";
+}
+
+/**
+ * Пропуски за семестр по всем дисциплинам. В СКУ лимит общий — SEMESTER_ABSENCE_LIMIT (40)
+ * неуважительных пропусков за семестр (в уроках: пропуск пары = 2).
+ */
+export interface SemesterAttendance {
+  absences: number;
+  excused: number;
+  unexcused: number;
+  limit: number;
+  remaining: number;
   status: "ok" | "warning" | "critical";
 }
 
@@ -91,17 +106,27 @@ export interface FinanceStatus {
   currency: string;
 }
 
-/** Студент, приближающийся к лимиту пропусков (для преподавателя). */
+/** Студент, приближающийся к лимиту пропусков за семестр (для преподавателя). */
 export interface StudentRisk {
   studentName: string;
   groupCode: string | null;
-  courseName: string;
+  /** дисциплина с наибольшим числом пропусков у студента (для справки) */
+  courseName: string | null;
   absences: number;
   excused: number;
   maxAbsences: number;
   remainingBeforeLimit: number;
   attendancePercent: number;
   status: "warning" | "critical";
+}
+
+/** Экзамен сессии. */
+export interface Exam {
+  courseName: string;
+  date: string; // YYYY-MM-DD
+  start: string; // HH:MM
+  room?: string | null;
+  building?: string | null;
 }
 
 /**
@@ -136,6 +161,12 @@ export interface UniversityProvider {
   getCourseNames(user: CampusUser): Promise<string[]>;
   /** Для преподавателя: студенты его групп и дисциплин, близкие к лимиту пропусков (необязательно). */
   getStudentsAtRisk?(teacher: CampusUser): Promise<StudentRisk[]>;
+  /** Расписание экзаменов сессии (необязательно) — для планировщика подготовки и предупреждений. */
+  getExams?(user: CampusUser): Promise<Exam[]>;
+  /** Сколько учебных дней подряд без пропусков (необязательно) — для достижений. */
+  getPresenceStreak?(user: CampusUser): Promise<number>;
+  /** Рейтинг групп факультета по посещаемости (необязательно). */
+  getGroupRanking?(user: CampusUser): Promise<{ groupCode: string; attendancePercent: number; students: number }[]>;
   /** Список студентов группы — для QR-отметки (необязательно). */
   getGroupRoster?(groupCode: string): Promise<{ id: string; name: string }[]>;
   /** Запись результата QR-отметки в журнал посещаемости (необязательно). */
