@@ -4,6 +4,7 @@
  * LLM не формирует запросы к БД — это исключает SQL-инъекции и утечки чужих данных.
  */
 import { config } from "@/lib/config";
+import { admissionRating, examNeeded, SCALE } from "@/lib/grading";
 import type { CampusUser, Lesson, UniversityProvider } from "@/lib/university/types";
 import { addDays, campusNow, resolveDay, toMinutes, weekdayOf } from "@/lib/university/time";
 import type { Card, Entities, Intent } from "./types";
@@ -82,8 +83,18 @@ export async function fetchData(
       const items = await provider.getGrades(user);
       const focus = course ? items.find((i) => i.courseName === course) ?? null : null;
       const sorted = focus ? [focus, ...items.filter((i) => i !== focus)] : items;
+      // прогноз экзамена для выбранной дисциплины: сколько нужно на A / B / C / D
+      const adm = focus ? admissionRating(focus.rk1, focus.rk2) : null;
+      const examForecast =
+        adm === null ? undefined : ["A", "B", "C", "D"].map((l) => ({ letter: l, ...examNeeded(adm, SCALE.find((s) => s.letter === l)!) }));
       return {
-        facts: { focus, items: focus ? undefined : items },
+        facts: {
+          rules:
+            "admission = (RK1 + RK2) / 2 (if RK2 is missing it is assumed equal to RK1); exam admission needs admission >= 50; final = 0.6 × admission + 0.4 × exam; the exam itself must be >= 50. examForecast gives the exam score needed for each letter (kind=need → exam, impossible → out of reach, not_admitted).",
+          focus,
+          examForecast,
+          items: focus ? undefined : items,
+        },
         cards: items.length ? [{ type: "grades", items: sorted, focus: focus?.courseName ?? null }] : [],
         detail: `getGrades(user) → ${items.length} rows`,
       };

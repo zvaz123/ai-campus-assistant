@@ -11,10 +11,13 @@ export interface GeminiContent {
   parts: { text: string }[];
 }
 
+/** Часть сообщения: текст или файл (фото / PDF) в base64. */
+export type GeminiPart = { text: string } | { inlineData: { mimeType: string; data: string } };
+
 export interface GenerateOptions {
   model?: string;
   system: string;
-  contents: GeminiContent[];
+  contents: (GeminiContent | { role: "user" | "model"; parts: GeminiPart[] })[];
   temperature?: number;
   maxOutputTokens?: number;
   json?: Record<string, unknown>; // responseSchema

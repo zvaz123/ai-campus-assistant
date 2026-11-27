@@ -205,13 +205,13 @@ function withLog<T extends { held: number; absences: number }>(studentId: string
 }
 
 const GRADES_RAW = [
-  { courseName: "Физика", rk1: 74, rk2: null },
-  { courseName: "Математический анализ", rk1: 88, rk2: null },
-  { courseName: "Программирование на Python", rk1: 96, rk2: null },
-  { courseName: "Базы данных", rk1: 82, rk2: null },
-  { courseName: "Английский язык", rk1: 91, rk2: null },
-  { courseName: "Казахский язык", rk1: 79, rk2: null },
-  { courseName: "История Казахстана", rk1: 85, rk2: null },
+  { courseName: "Физика", rk1: 74, rk2: null, credits: 5 },
+  { courseName: "Математический анализ", rk1: 88, rk2: null, credits: 5 },
+  { courseName: "Программирование на Python", rk1: 96, rk2: null, credits: 5 },
+  { courseName: "Базы данных", rk1: 82, rk2: null, credits: 5 },
+  { courseName: "Английский язык", rk1: 91, rk2: null, credits: 3 },
+  { courseName: "Казахский язык", rk1: 79, rk2: null, credits: 3 },
+  { courseName: "История Казахстана", rk1: 85, rk2: null, credits: 3 },
 ];
 
 function assignments(): Assignment[] {

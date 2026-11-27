@@ -1,7 +1,7 @@
 "use client";
 
 import { AnimatePresence, motion } from "framer-motion";
-import { Bell, BellOff, BellRing, Check, ChevronRight, Database, Download, LogOut, MessageSquare, Pencil, QrCode, Share, SquarePen, Trash2, X } from "lucide-react";
+import { Bell, BellOff, BellRing, Calculator, Check, ChevronRight, Database, Download, LogOut, MessageSquare, Pencil, QrCode, Share, SquarePen, Trash2, X } from "lucide-react";
 import Link from "next/link";
 import { useState } from "react";
 import { Brand } from "@/components/brand";
@@ -211,6 +211,22 @@ export function Sidebar(p: Props) {
           <h2 className={sectionTitle}>{t.chat.engine}</h2>
           <EngineSelector value={engine} onChange={onEngine} llmReady={llmReady} />
         </section>
+
+        {user.role === "student" ? (
+          <Link
+            href="/gpa"
+            className="group flex items-center gap-3 rounded-xl bg-gradient-to-br from-indigo-500 to-mint-500 p-3 text-white shadow-lg shadow-indigo-600/25 transition hover:shadow-xl hover:shadow-indigo-500/30"
+          >
+            <span className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-white/15">
+              <Calculator className="h-5 w-5" aria-hidden />
+            </span>
+            <span className="min-w-0 flex-1">
+              <span className="block text-sm font-semibold">{t.gpa.menu}</span>
+              <span className="block text-[12px] text-white/85">{t.gpa.menuDesc}</span>
+            </span>
+            <ChevronRight className="h-4 w-4 shrink-0 transition group-hover:translate-x-0.5" aria-hidden />
+          </Link>
+        ) : null}
 
         {user.role === "teacher" ? (
           <Link

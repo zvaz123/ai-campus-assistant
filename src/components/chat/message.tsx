@@ -1,7 +1,23 @@
 "use client";
 
 import { AnimatePresence, motion } from "framer-motion";
-import { Check, ChevronDown, Copy, FileText, Info, RotateCcw, ShieldCheck, Sparkles, TriangleAlert, Volume2, Workflow } from "lucide-react";
+import {
+  Check,
+  ChevronDown,
+  CircleStop,
+  Copy,
+  FileText,
+  Info,
+  RefreshCw,
+  RotateCcw,
+  ShieldCheck,
+  Sparkles,
+  ThumbsDown,
+  ThumbsUp,
+  TriangleAlert,
+  Volume2,
+  Workflow,
+} from "lucide-react";
 import { useEffect, useState } from "react";
 import { BrandMark } from "@/components/brand";
 import { useI18n } from "@/lib/i18n/provider";
@@ -10,13 +26,26 @@ import { DataCards } from "./data-cards";
 import { RichText } from "./rich-text";
 import { TracePanel } from "./trace-panel";
 import { speak, stopSpeaking, ttsSupported, useSpeakingId } from "./use-speech";
-import type { ChatError } from "./types";
+import type { AttachmentMeta, ChatError } from "./types";
 
 const enter = { initial: { opacity: 0, y: 8 }, animate: { opacity: 1, y: 0 }, transition: { duration: 0.22, ease: "easeOut" as const } };
 
-export function UserBubble({ content }: { content: string }) {
+export function UserBubble({ content, attachment }: { content: string; attachment?: AttachmentMeta }) {
   return (
-    <motion.div {...enter} className="flex justify-end">
+    <motion.div {...enter} className="flex flex-col items-end gap-1.5">
+      {attachment ? (
+        attachment.thumb ? (
+          // eslint-disable-next-line @next/next/no-img-element
+          <img src={attachment.thumb} alt={attachment.name} className="max-h-40 max-w-[60%] rounded-2xl rounded-br-md object-cover shadow-lg ring-1 ring-black/5 dark:ring-white/10" />
+        ) : (
+          <span className="inline-flex max-w-[85%] items-center gap-2.5 rounded-2xl rounded-br-md border border-slate-200 bg-white/80 px-3 py-2 shadow-sm dark:border-white/10 dark:bg-slate-900/60">
+            <span className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-red-500 text-[10px] font-bold text-white">
+              {attachment.kind === "pdf" ? "PDF" : <FileText className="h-4 w-4" />}
+            </span>
+            <span className="truncate text-[13.5px] font-medium">{attachment.name}</span>
+          </span>
+        )
+      ) : null}
       <div className="max-w-[85%] whitespace-pre-wrap break-words rounded-2xl rounded-br-md bg-gradient-to-br from-indigo-500 to-indigo-700 px-4 py-2.5 text-[15px] leading-relaxed text-white shadow-lg shadow-indigo-600/25 sm:max-w-[75%]">
         {content}
       </div>
@@ -32,7 +61,17 @@ function Avatar() {
   );
 }
 
-export function AssistantMessage({ response }: { response: AssistantResponse }) {
+export function AssistantMessage({
+  response,
+  rating,
+  onRate,
+  onRegenerate,
+}: {
+  response: AssistantResponse;
+  rating?: 1 | -1;
+  onRate?: (value: 1 | -1 | 0) => void;
+  onRegenerate?: () => void;
+}) {
   const { t, fmt, locale } = useI18n();
   const [showTrace, setShowTrace] = useState(false);
   const [copied, setCopied] = useState(false);
@@ -115,19 +154,65 @@ export function AssistantMessage({ response }: { response: AssistantResponse }) 
             {isRules ? <ShieldCheck className="h-3.5 w-3.5" aria-hidden /> : <Sparkles className="h-3.5 w-3.5" aria-hidden />}
             {isRules ? t.chat.engineRules : t.chat.engineLlm}
           </span>
-          {r.model ? <span className="max-w-[160px] truncate px-1 font-mono text-[11px]">{r.model}</span> : null}
-          <span className="px-1 font-mono tabular-nums">{fmt(t.chat.ms, { ms: r.totalMs })}</span>
+          {r.stopped ? (
+            <span className="inline-flex h-7 items-center gap-1.5 rounded-md bg-amber-50 px-2 font-medium text-amber-700 dark:bg-amber-400/10 dark:text-amber-300">
+              <CircleStop className="h-3.5 w-3.5" aria-hidden /> {t.chat.stopped}
+            </span>
+          ) : null}
+          {r.model ? <span className="hidden max-w-[160px] truncate px-1 font-mono text-[11px] sm:inline">{r.model}</span> : null}
+          {r.totalMs ? <span className="px-1 font-mono tabular-nums">{fmt(t.chat.ms, { ms: r.totalMs })}</span> : null}
           <span className="ml-auto flex items-center">
-            <button
-              type="button"
-              onClick={() => setShowTrace((v) => !v)}
-              aria-expanded={showTrace}
-              className="inline-flex h-9 items-center gap-1.5 rounded-md px-2 transition hover:bg-slate-100 hover:text-slate-800 dark:hover:bg-white/5 dark:hover:text-slate-200"
-            >
-              <Workflow className="h-4 w-4" aria-hidden />
-              <span>{t.chat.trace}</span>
-              <ChevronDown className={`h-3.5 w-3.5 transition ${showTrace ? "rotate-180" : ""}`} aria-hidden />
-            </button>
+            {onRate ? (
+              <>
+                {(
+                  [
+                    [1, ThumbsUp, t.chat.like, "text-emerald-600 bg-emerald-50 dark:bg-emerald-400/10 dark:text-emerald-300"],
+                    [-1, ThumbsDown, t.chat.dislike, "text-red-600 bg-red-50 dark:bg-red-500/10 dark:text-red-300"],
+                  ] as const
+                ).map(([value, Icon, label, active]) => (
+                  <button
+                    key={value}
+                    type="button"
+                    onClick={() => onRate(rating === value ? 0 : value)}
+                    aria-pressed={rating === value}
+                    aria-label={label}
+                    title={rating === value ? t.chat.rated : label}
+                    className={`inline-flex h-9 w-9 items-center justify-center rounded-md transition ${
+                      rating === value ? active : "hover:bg-slate-100 hover:text-slate-800 dark:hover:bg-white/5 dark:hover:text-slate-200"
+                    }`}
+                  >
+                    <motion.span key={`${value}-${rating === value}`} initial={rating === value ? { scale: 1.5, rotate: value === 1 ? -15 : 15 } : false} animate={{ scale: 1, rotate: 0 }}>
+                      <Icon className={`h-4 w-4 ${rating === value ? "fill-current" : ""}`} />
+                    </motion.span>
+                  </button>
+                ))}
+              </>
+            ) : null}
+            {onRegenerate ? (
+              <button
+                type="button"
+                onClick={onRegenerate}
+                aria-label={t.chat.regenerate}
+                title={t.chat.regenerate}
+                className="inline-flex h-9 w-9 items-center justify-center rounded-md transition hover:bg-slate-100 hover:text-slate-800 dark:hover:bg-white/5 dark:hover:text-slate-200"
+              >
+                <RefreshCw className="h-4 w-4" />
+              </button>
+            ) : null}
+            {r.trace.length ? (
+              <button
+                type="button"
+                onClick={() => setShowTrace((v) => !v)}
+                aria-expanded={showTrace}
+                aria-label={t.chat.trace}
+                title={t.chat.trace}
+                className="inline-flex h-9 items-center gap-1.5 rounded-md px-2 transition hover:bg-slate-100 hover:text-slate-800 dark:hover:bg-white/5 dark:hover:text-slate-200"
+              >
+                <Workflow className="h-4 w-4" aria-hidden />
+                <span className="hidden md:inline">{t.chat.trace}</span>
+                <ChevronDown className={`h-3.5 w-3.5 transition ${showTrace ? "rotate-180" : ""}`} aria-hidden />
+              </button>
+            ) : null}
             {canSpeak ? (
               <button
                 type="button"

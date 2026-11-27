@@ -53,6 +53,8 @@ export interface GradeRecord {
   total?: number | null;
   letter?: string | null;
   gpa?: number | null;
+  /** кредиты дисциплины (для взвешенного GPA) */
+  credits?: number | null;
 }
 
 export interface Material {

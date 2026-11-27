@@ -5,6 +5,7 @@
 import type { Locale } from "@/lib/i18n/locales";
 import { LOCALE_TAGS } from "@/lib/i18n/locales";
 import { config } from "@/lib/config";
+import { admissionRating, examNeeded, letterFor, SCALE, weightedGpa } from "@/lib/grading";
 import type { Assignment, AttendanceSummary, CampusUser, FinanceStatus, GradeRecord, Lesson, Room, StudentRisk } from "@/lib/university/types";
 import type { DataResult } from "./data-tools";
 import type { Intent } from "./types";
@@ -266,22 +267,41 @@ function gradesText(items: GradeRecord[], focus: GradeRecord | null, locale: Loc
   if (focus) {
     const rk2: L = { ru: "ещё не выставлен", kk: "әлі қойылмаған", en: "not graded yet" };
     const low = (focus.admission ?? 100) < 50;
-    return ({
+    return `${({
       ru: `«${focus.courseName}»: РК1 — **${focus.rk1 ?? "—"}**, РК2 — ${focus.rk2 ?? rk2.ru}. Текущий рейтинг допуска — **${focus.admission ?? "—"}**${focus.letter ? ` (${focus.letter})` : ""}.${low ? " ⚠️ Для допуска к экзамену нужно не менее 50 баллов." : ""}`,
       kk: `«${focus.courseName}»: АБ1 — **${focus.rk1 ?? "—"}**, АБ2 — ${focus.rk2 ?? rk2.kk}. Ағымдағы рұқсат рейтингі — **${focus.admission ?? "—"}**${focus.letter ? ` (${focus.letter})` : ""}.${low ? " ⚠️ Емтиханға жіберілу үшін кемінде 50 балл қажет." : ""}`,
       en: `“${focus.courseName}”: RK1 — **${focus.rk1 ?? "—"}**, RK2 — ${focus.rk2 ?? rk2.en}. Current admission rating — **${focus.admission ?? "—"}**${focus.letter ? ` (${focus.letter})` : ""}.${low ? " ⚠️ You need at least 50 points to be admitted to the exam." : ""}`,
-    } as L)[locale];
+    } as L)[locale]}${examForecastText(focus, locale)}`;
   }
   const scored = items.filter((i) => typeof i.admission === "number") as (GradeRecord & { admission: number })[];
   if (!scored.length) return ({ ru: "Оценки пока не выставлены.", kk: "Бағалар әлі қойылмаған.", en: "No grades yet." } as L)[locale];
   const avg = Math.round((scored.reduce((a, i) => a + i.admission, 0) / scored.length) * 10) / 10;
   const best = scored.reduce((a, b) => (b.admission > a.admission ? b : a));
   const worst = scored.reduce((a, b) => (b.admission < a.admission ? b : a));
+  const gpa = weightedGpa(scored.map((i) => ({ gpa: letterFor(i.admission).gpa, credits: i.credits })));
+  const g = gpa === null ? "" : gpa.toFixed(2);
   return ({
-    ru: `Средний текущий рейтинг: **${avg}**. Лучший результат — «${best.courseName}» (${best.admission}), больше внимания стоит уделить дисциплине «${worst.courseName}» (${worst.admission}).`,
-    kk: `Орташа ағымдағы рейтинг: **${avg}**. Ең жоғары — «${best.courseName}» (${best.admission}), жақсарту керек — «${worst.courseName}» (${worst.admission}).`,
-    en: `Average current rating: **${avg}**. Best: “${best.courseName}” (${best.admission}); needs attention: “${worst.courseName}” (${worst.admission}).`,
+    ru: `Средний текущий рейтинг: **${avg}**${g ? `, GPA по рейтингу допуска — **${g}**` : ""}. Лучший результат — «${best.courseName}» (${best.admission}), больше внимания стоит уделить дисциплине «${worst.courseName}» (${worst.admission}). Сколько нужно набрать на экзаменах — в калькуляторе GPA.`,
+    kk: `Орташа ағымдағы рейтинг: **${avg}**${g ? `, рұқсат рейтингі бойынша GPA — **${g}**` : ""}. Ең жоғары — «${best.courseName}» (${best.admission}), жақсарту керек — «${worst.courseName}» (${worst.admission}). Емтиханда қанша жинау керегін GPA калькуляторынан көріңіз.`,
+    en: `Average current rating: **${avg}**${g ? `, GPA by admission rating — **${g}**` : ""}. Best: “${best.courseName}” (${best.admission}); needs attention: “${worst.courseName}” (${worst.admission}). See the GPA calculator for what you need on each exam.`,
   } as L)[locale];
+}
+
+/** Прогноз: сколько нужно на экзамене для A / B / C / D (итог = 0,6 × РД + 0,4 × экзамен). */
+function examForecastText(g: GradeRecord, locale: Locale): string {
+  const adm = admissionRating(g.rk1, g.rk2);
+  if (adm === null) return "";
+  if (adm < 50) return "";
+  const parts = ["A", "B", "C", "D"].map((l) => {
+    const need = examNeeded(adm, SCALE.find((s) => s.letter === l)!);
+    if (need.kind !== "need") return locale === "ru" ? `${l} — недостижимо` : locale === "kk" ? `${l} — мүмкін емес` : `${l} — out of reach`;
+    return `${l} — **≥ ${need.exam}**`;
+  });
+  const assumed = g.rk2 === null || g.rk2 === undefined;
+  if (locale === "ru")
+    return `\n\n🎯 Сколько нужно на экзамене${assumed ? " (если РК2 будет как РК1)" : ""}: ${parts.join("; ")}. Минимум для сдачи — 50.`;
+  if (locale === "kk") return `\n\n🎯 Емтиханда қанша керек${assumed ? " (АБ2 АБ1 сияқты болса)" : ""}: ${parts.join("; ")}. Тапсыру үшін ең азы — 50.`;
+  return `\n\n🎯 Needed on the exam${assumed ? " (if RK2 equals RK1)" : ""}: ${parts.join("; ")}. The pass minimum is 50.`;
 }
 
 // ---------- оплата ----------

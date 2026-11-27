@@ -100,6 +100,8 @@ export interface AssistantResponse {
   model?: string | null;
   notice?: "llm_unavailable" | "llm_not_configured" | null;
   totalMs: number;
+  /** ответ остановлен пользователем (только на клиенте) */
+  stopped?: boolean;
 }
 
 /** События потоковой выдачи ответа (NDJSON). */

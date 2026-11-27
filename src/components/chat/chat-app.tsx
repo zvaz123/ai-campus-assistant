@@ -1,7 +1,7 @@
 "use client";
 
 import { AnimatePresence, motion } from "framer-motion";
-import { ArrowRight, Menu, QrCode, Sparkles, SquarePen } from "lucide-react";
+import { ArrowRight, Calculator, CornerDownRight, Menu, QrCode, Sparkles, SquarePen } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useRef, useState } from "react";
@@ -11,7 +11,7 @@ import type { AssistantResponse, ChatHistoryItem, Engine, Intent, StreamEvent, T
 import type { DashboardData } from "@/lib/dashboard";
 import { useI18n } from "@/lib/i18n/provider";
 import type { CampusUser } from "@/lib/university/types";
-import { Composer, type ComposerHandle } from "./composer";
+import { Composer, type ComposerHandle, type SendOptions } from "./composer";
 import { Dashboard } from "./dashboard";
 import { EngineSwitchCompact } from "./engine-switch";
 import { clearHistory, loadActive, loadChats, MAX_MESSAGES, saveActive, saveChats, titleFrom, type ChatSession } from "./history";
@@ -19,7 +19,7 @@ import { AssistantMessage, ErrorMessage, StreamingMessage, ThinkingMessage, User
 import { MODULE_ICONS, MODULE_TONES, modulesFor } from "./modules";
 import { QuickChips } from "./quick-chips";
 import { Sidebar } from "./sidebar";
-import type { ChatError, ChatMessage } from "./types";
+import type { AttachmentPayload, ChatError, ChatMessage } from "./types";
 import { useDashboard } from "./use-dashboard";
 import { useNotifications } from "./use-notifications";
 import { speak, stopSpeaking } from "./use-speech";
@@ -65,6 +65,8 @@ export function ChatApp({ user, demo, llmReady }: { user: CampusUser; demo: bool
   const bottomRef = useRef<HTMLDivElement>(null);
   const composerRef = useRef<ComposerHandle>(null);
   const abortRef = useRef<AbortController | null>(null);
+  const liveRef = useRef<Live | null>(null);
+  const payloads = useRef(new Map<string, AttachmentPayload>());
 
   const dashboard = useDashboard();
   const notify = useNotifications(dashboard.data);
@@ -99,7 +101,8 @@ export function ChatApp({ user, demo, llmReady }: { user: CampusUser; demo: bool
     setChats((prev) => {
       const existing = prev.find((c) => c.id === activeId);
       // просто открыли диалог — ничего не изменилось, порядок в списке не трогаем
-      if (existing && existing.messages.length === clean.length && existing.messages.at(-1)?.id === clean.at(-1)?.id) return prev;
+      const sig = (list: ChatMessage[]) => list.map((m) => `${m.id}${m.role === "assistant" ? (m.rating ?? "") : ""}`).join("|");
+      if (existing && sig(existing.messages) === sig(clean)) return prev;
       const updated: ChatSession = existing
         ? { ...existing, messages: clean, updatedAt: Date.now(), title: existing.customTitle ? existing.title : titleFrom(clean, t.chat.untitled) }
         : { id: activeId, title: titleFrom(clean, t.chat.untitled), createdAt: Date.now(), updatedAt: Date.now(), messages: clean };
@@ -117,6 +120,7 @@ export function ChatApp({ user, demo, llmReady }: { user: CampusUser; demo: bool
 
   // ---------- «Печать» ответа ----------
   useEffect(() => {
+    liveRef.current = live;
     if (!live) return;
     if (live.shown < live.target.length) {
       const id = setTimeout(() => {
@@ -173,26 +177,35 @@ export function ChatApp({ user, demo, llmReady }: { user: CampusUser; demo: bool
   }, []);
 
   // ---------- Отправка вопроса (потоковый ответ) ----------
-  async function send(text: string, opts: { retry?: boolean; voice?: boolean } = {}) {
+  async function send(
+    text: string,
+    opts: { retry?: boolean; voice?: boolean; attachment?: SendOptions["attachment"]; base?: ChatMessage[] } = {},
+  ) {
     const q = text.trim();
     if (!q || working) return;
     setDrawer(false);
     stopSpeaking();
     if (!activeId) setActiveId(uid());
 
-    const base = messages.filter((m) => m.role !== "error");
+    // base — переписка, на которую отвечаем (для «Перегенерировать» — без последнего ответа)
+    const base = (opts.base ?? messages).filter((m) => m.role !== "error");
     const prior = opts.retry ? base.slice(0, -1) : base;
     const history: ChatHistoryItem[] = prior
       .slice(-8)
       .map((m) =>
         m.role === "user"
-          ? { role: "user" as const, content: m.content.slice(0, 4000) }
+          ? { role: "user" as const, content: `${m.content}${m.attachment ? ` [${m.attachment.name}]` : ""}`.slice(0, 4000) }
           : { role: "assistant" as const, content: m.role === "assistant" ? m.response.reply.slice(0, 4000) : "" },
       );
     const lastAssistant = [...prior].reverse().find((m) => m.role === "assistant");
     const lastIntent: Intent | null = lastAssistant && lastAssistant.role === "assistant" ? lastAssistant.response.intent : null;
 
-    setMessages(opts.retry ? base : [...base, { id: uid(), role: "user", content: q, at: Date.now() }]);
+    // файл помним до конца сессии вкладки — чтобы «Перегенерировать» мог отправить его снова
+    const userId = uid();
+    if (!opts.retry && opts.attachment) payloads.current.set(userId, opts.attachment.payload);
+    const attachment = opts.attachment?.payload;
+
+    setMessages(opts.retry ? base : [...base, { id: userId, role: "user", content: q, at: Date.now(), attachment: opts.attachment?.meta }]);
     setBusy(true);
     setLive({ target: "", shown: 0, stage: null, final: null, voice: Boolean(opts.voice) });
 
@@ -207,7 +220,7 @@ export function ChatApp({ user, demo, llmReady }: { user: CampusUser; demo: bool
       const res = await fetch("/api/chat", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ message: q, engine, locale, lastIntent, history, stream: true }),
+        body: JSON.stringify({ message: q, engine, locale, lastIntent, history, stream: true, attachment }),
         signal: ctrl.signal,
       });
       if (res.status === 401) {
@@ -269,6 +282,70 @@ export function ChatApp({ user, demo, llmReady }: { user: CampusUser; demo: bool
       abortRef.current = null;
       setBusy(false);
     }
+  }
+
+  // ---------- Остановить / перегенерировать / оценить ----------
+  function stop() {
+    const l = liveRef.current;
+    abortRef.current?.abort();
+    if (l?.final) {
+      // ответ уже пришёл целиком — просто показываем его без «печати»
+      const final = l.final;
+      setMessages((prev) => [...prev, { id: final.id || uid(), role: "assistant", response: final, at: Date.now() }]);
+    } else if (l && l.target.trim()) {
+      const partial: AssistantResponse = {
+        id: uid(),
+        engine,
+        intent: "general",
+        reply: l.target.slice(0, Math.max(l.shown, 1)).trimEnd(),
+        cards: [],
+        sources: [],
+        trace: [],
+        model: null,
+        totalMs: 0,
+        stopped: true,
+      };
+      setMessages((prev) => [...prev, { id: partial.id, role: "assistant", response: partial, at: Date.now() }]);
+    }
+    setLive(null);
+    setBusy(false);
+  }
+
+  function regenerate() {
+    if (working) return;
+    const idx = messages.map((m) => m.role).lastIndexOf("assistant");
+    const question = idx > 0 ? messages[idx - 1] : null;
+    if (!question || question.role !== "user") return;
+    const base = messages.slice(0, idx); // заканчивается вопросом пользователя
+    const payload = payloads.current.get(question.id);
+    send(question.content, {
+      retry: true,
+      base,
+      attachment: payload && question.attachment ? { payload, meta: question.attachment } : undefined,
+    });
+  }
+
+  /** «Повторить» после ошибки — вместе с файлом, если он был. */
+  function retryLast(text: string) {
+    const lastUser = [...messages].reverse().find((m) => m.role === "user");
+    const payload = lastUser ? payloads.current.get(lastUser.id) : undefined;
+    send(text, {
+      retry: true,
+      attachment: payload && lastUser && lastUser.role === "user" && lastUser.attachment ? { payload, meta: lastUser.attachment } : undefined,
+    });
+  }
+
+  function rate(id: string, value: 1 | -1 | 0) {
+    const msg = messages.find((m) => m.id === id);
+    if (!msg || msg.role !== "assistant") return;
+    const resp = msg.response;
+    setMessages((prev) => prev.map((m) => (m.id === id && m.role === "assistant" ? { ...m, rating: value === 0 ? undefined : value } : m)));
+    if (resp.stopped) return; // оценки остановленных ответов не отправляем
+    fetch("/api/feedback", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ id, rating: value, intent: resp.intent, engine: resp.engine, model: resp.model ?? null }),
+    }).catch(() => {});
   }
 
   function resetView() {
@@ -427,17 +504,38 @@ export function ChatApp({ user, demo, llmReady }: { user: CampusUser; demo: bool
               <Welcome user={user} name={displayName(user.fullName)} onAsk={(q) => send(q)} busy={working} dashboard={dashboard} />
             ) : (
               <div className="space-y-6">
-                {messages.map((m) => (
-                  <div key={m.id} id={`msg-${m.id}`} className="scroll-mt-4">
-                    {m.role === "user" ? (
-                      <UserBubble content={m.content} />
-                    ) : m.role === "assistant" ? (
-                      <AssistantMessage response={m.response} />
-                    ) : (
-                      <ErrorMessage error={m.error} onRetry={() => send(m.retryText, { retry: true })} />
-                    )}
-                  </div>
-                ))}
+                {messages.map((m, i) => {
+                  const isLast = i === messages.length - 1;
+                  return (
+                    <div key={m.id} id={`msg-${m.id}`} className="scroll-mt-4">
+                      {m.role === "user" ? (
+                        <UserBubble content={m.content} attachment={m.attachment} />
+                      ) : m.role === "assistant" ? (
+                        <>
+                          <AssistantMessage
+                            response={m.response}
+                            rating={m.rating}
+                            onRate={m.response.stopped ? undefined : (v) => rate(m.id, v)}
+                            onRegenerate={isLast && !working ? regenerate : undefined}
+                          />
+                          {isLast && !working && !m.response.stopped ? (
+                            <FollowUps
+                              intent={m.response.intent}
+                              role={user.role}
+                              asked={(() => {
+                                const prev = messages[i - 1];
+                                return prev && prev.role === "user" ? prev.content : undefined;
+                              })()}
+                              onPick={(q) => send(q)}
+                            />
+                          ) : null}
+                        </>
+                      ) : (
+                        <ErrorMessage error={m.error} onRetry={() => retryLast(m.retryText)} />
+                      )}
+                    </div>
+                  );
+                })}
                 {live ? (
                   live.target ? (
                     <StreamingMessage text={live.target.slice(0, live.shown)} label={stageLabel} />
@@ -454,12 +552,45 @@ export function ChatApp({ user, demo, llmReady }: { user: CampusUser; demo: bool
         <div className="relative z-10 shrink-0 border-t border-slate-200/70 bg-white/70 backdrop-blur-xl dark:border-white/10 dark:bg-slate-950/60">
           <div className="pb-safe mx-auto w-full max-w-3xl space-y-2.5 px-4 pt-3 sm:px-6">
             {!empty ? <QuickChips role={user.role} onPick={(q) => send(q)} disabled={working} /> : null}
-            <Composer ref={composerRef} onSend={(q, o) => send(q, { voice: o?.voice })} busy={working} />
+            <Composer ref={composerRef} onSend={(q, o) => send(q, { voice: o?.voice, attachment: o?.attachment })} onStop={stop} busy={working} />
             <p className="pb-2 text-center text-[11.5px] leading-snug text-slate-500 dark:text-slate-500">{t.chat.disclaimer}</p>
           </div>
         </div>
       </main>
     </div>
+  );
+}
+
+/** Подсказки-продолжения под последним ответом («А на завтра?»). */
+function FollowUps({ intent, role, asked, onPick }: { intent: Intent; role: CampusUser["role"]; asked?: string; onPick: (q: string) => void }) {
+  const { t } = useI18n();
+  const norm = (s: string) => s.toLowerCase().replace(/[?!.\s]+/g, " ").trim();
+  // студентам — по теме ответа; преподавателю — его быстрые вопросы; без только что заданного вопроса
+  const pool = role === "student" ? (t.followups[intent as keyof typeof t.followups] ?? t.followups.general) : t.chips.teacher;
+  const items = pool.filter((q) => !asked || norm(q) !== norm(asked)).slice(0, 3);
+  if (!items.length) return null;
+  return (
+    <motion.div
+      initial={{ opacity: 0, y: 6 }}
+      animate={{ opacity: 1, y: 0 }}
+      transition={{ delay: 0.15 }}
+      className="mt-3 flex flex-wrap gap-2 sm:pl-[42px]"
+      role="list"
+      aria-label={t.chat.quick}
+    >
+      {items.map((q) => (
+        <button
+          key={q}
+          type="button"
+          role="listitem"
+          onClick={() => onPick(q)}
+          className="group inline-flex min-h-9 items-center gap-1.5 rounded-full border border-indigo-200/80 bg-indigo-50/70 px-3 text-[13px] font-medium text-indigo-700 transition hover:border-indigo-300 hover:bg-indigo-100 dark:border-indigo-400/20 dark:bg-indigo-500/10 dark:text-indigo-200 dark:hover:bg-indigo-500/20"
+        >
+          <CornerDownRight className="h-3.5 w-3.5 opacity-60 transition group-hover:translate-x-0.5" aria-hidden />
+          {q}
+        </button>
+      ))}
+    </motion.div>
   );
 }
 
@@ -522,6 +653,25 @@ function Welcome({
         <p className="mb-3 text-[11.5px] font-semibold uppercase tracking-wider text-slate-500">{t.dash.title}</p>
         <Dashboard data={dashboard.data} loading={dashboard.loading} error={dashboard.error} role={u.role} onAsk={onAsk} busy={isBusy} />
       </section>
+
+      {u.role === "student" ? (
+        <motion.div initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.3 }} className="mt-4">
+          <Link
+            href="/gpa"
+            className="group relative flex items-center gap-4 overflow-hidden rounded-2xl bg-gradient-to-r from-indigo-600 via-indigo-500 to-mint-500 p-4 text-white shadow-lg shadow-indigo-600/25 transition hover:shadow-xl"
+          >
+            <span aria-hidden className="absolute -right-6 -top-10 h-32 w-32 rounded-full bg-white/15 blur-2xl" />
+            <span className="relative inline-flex h-12 w-12 shrink-0 items-center justify-center rounded-xl bg-white/20 backdrop-blur">
+              <Calculator className="h-6 w-6" aria-hidden />
+            </span>
+            <span className="relative min-w-0 flex-1">
+              <span className="block text-[16px] font-semibold">{t.gpa.menu}</span>
+              <span className="block text-[13px] text-white/85">{t.gpa.menuDesc}</span>
+            </span>
+            <ArrowRight className="relative h-5 w-5 shrink-0 transition group-hover:translate-x-0.5" aria-hidden />
+          </Link>
+        </motion.div>
+      ) : null}
 
       {u.role === "teacher" ? (
         <motion.div initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.3 }} className="mt-4">

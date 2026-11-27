@@ -5,7 +5,9 @@ import {
   Ban,
   BookOpen,
   Building2,
+  Calculator,
   CalendarDays,
+  ChevronRight,
   CircleCheck,
   ClipboardCheck,
   Clock,
@@ -18,6 +20,7 @@ import {
   UsersRound,
   Wallet,
 } from "lucide-react";
+import Link from "next/link";
 import type { Card } from "@/lib/ai/types";
 import { useI18n } from "@/lib/i18n/provider";
 
@@ -291,6 +294,34 @@ function HomeworkCard({ card }: { card: Extract<Card, { type: "homework" }> }) {
 }
 
 function GradesCard({ card }: { card: Extract<Card, { type: "grades" }> }) {
+  return (
+    <div className="space-y-2">
+      <GradesTable card={card} />
+      <GpaLink />
+    </div>
+  );
+}
+
+function GpaLink() {
+  const { t } = useI18n();
+  return (
+    <Link
+      href="/gpa"
+      className="group flex items-center gap-3 rounded-xl border border-indigo-200 bg-gradient-to-r from-indigo-50 to-mint-100/60 px-4 py-3 transition hover:shadow-md dark:border-indigo-400/20 dark:from-indigo-500/15 dark:to-mint-500/10"
+    >
+      <span className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-gradient-to-br from-indigo-500 to-mint-500 text-white shadow-md">
+        <Calculator className="h-[18px] w-[18px]" aria-hidden />
+      </span>
+      <span className="min-w-0 flex-1">
+        <span className="block text-[14px] font-semibold text-slate-900 dark:text-white">{t.gpa.open}</span>
+        <span className="block text-[12.5px] text-slate-600 dark:text-slate-300">{t.gpa.menuDesc}</span>
+      </span>
+      <ChevronRight className="h-4 w-4 shrink-0 text-indigo-500 transition group-hover:translate-x-0.5" aria-hidden />
+    </Link>
+  );
+}
+
+function GradesTable({ card }: { card: Extract<Card, { type: "grades" }> }) {
   const { t } = useI18n();
   const cell = "w-11 shrink-0 text-right tabular-nums";
   return (
