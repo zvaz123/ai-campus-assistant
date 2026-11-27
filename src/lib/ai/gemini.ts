@@ -46,9 +46,16 @@ const coolingDown = (model: string) => (cooldown.get(model) ?? 0) > Date.now();
 
 type Part = { text?: string; thought?: boolean };
 
-async function callModel(model: string, key: string, opts: GenerateOptions, withThinking: boolean, timeoutMs: number) {
+async function callModel(
+  model: string,
+  key: string,
+  opts: GenerateOptions,
+  withThinking: boolean,
+  timeoutMs: number,
+  method: "generateContent" | "streamGenerateContent?alt=sse" = "generateContent",
+) {
   const level = config.geminiThinkingLevel;
-  return fetch(`${config.geminiApiBase}/models/${encodeURIComponent(model)}:generateContent`, {
+  return fetch(`${config.geminiApiBase}/models/${encodeURIComponent(model)}:${method}`, {
     method: "POST",
     headers: { "Content-Type": "application/json", "x-goog-api-key": key },
     body: JSON.stringify({
@@ -131,6 +138,71 @@ export async function generate(opts: GenerateOptions): Promise<{ text: string; m
   }
   if (lastError) console.warn(`[gemini] all models failed: ${lastError.message.slice(0, 200)}`);
   throw lastError ?? new GeminiError("Gemini: все модели недоступны");
+}
+
+/**
+ * Потоковая генерация (SSE): текст приходит кусочками в onDelta.
+ * Если поток не удалось начать — молча переходим на обычный generate() с цепочкой моделей.
+ * Если поток оборвался на середине — бросаем "stream_broken", чтобы клиент сбросил черновик.
+ */
+export async function generateStream(opts: GenerateOptions, onDelta: (text: string) => void): Promise<{ text: string; model: string }> {
+  const key = config.geminiApiKey;
+  if (!key) throw new GeminiError("GEMINI_API_KEY не задан");
+  const all = [...new Set([opts.model ?? config.geminiModel, ...config.geminiFallbackModels])];
+  const model = all.find((m) => !coolingDown(m));
+  if (!model) return generate(opts);
+
+  let emitted = false;
+  let full = "";
+  try {
+    const res = await callModel(model, key, opts, true, opts.timeoutMs ?? 30_000, "streamGenerateContent?alt=sse");
+    if (!res.ok || !res.body) {
+      if (res.status === 429 || res.status >= 500) cooldown.set(model, Date.now() + COOLDOWN_MS);
+      return generate(opts);
+    }
+    const reader = res.body.getReader();
+    const decoder = new TextDecoder();
+    let buf = "";
+    for (;;) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      buf += decoder.decode(value, { stream: true });
+      let nl: number;
+      while ((nl = buf.indexOf("\n")) >= 0) {
+        const line = buf.slice(0, nl).trim();
+        buf = buf.slice(nl + 1);
+        if (!line.startsWith("data:")) continue;
+        const payload = line.slice(5).trim();
+        if (!payload || payload === "[DONE]") continue;
+        let chunk: { candidates?: { content?: { parts?: Part[] } }[] };
+        try {
+          chunk = JSON.parse(payload);
+        } catch {
+          continue;
+        }
+        const text = (chunk.candidates?.[0]?.content?.parts ?? [])
+          .filter((p) => typeof p.text === "string" && !p.thought)
+          .map((p) => p.text)
+          .join("");
+        if (text) {
+          full += text;
+          emitted = true;
+          onDelta(text);
+        }
+      }
+    }
+    if (!full.trim()) {
+      if (emitted) throw new GeminiError("stream_broken");
+      return generate(opts);
+    }
+    cooldown.delete(model);
+    return { text: full.trim(), model };
+  } catch (e) {
+    if (emitted) throw new GeminiError("stream_broken");
+    const name = (e as Error).name;
+    if (name === "TimeoutError" || name === "AbortError") cooldown.set(model, Date.now() + COOLDOWN_MS);
+    return generate(opts);
+  }
 }
 
 /** Безопасный разбор JSON-ответа модели. */

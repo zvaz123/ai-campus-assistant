@@ -1,14 +1,15 @@
 "use client";
 
 import { AnimatePresence, motion } from "framer-motion";
-import { Check, ChevronDown, Copy, FileText, Info, RotateCcw, ShieldCheck, Sparkles, TriangleAlert, Workflow } from "lucide-react";
-import { useState } from "react";
+import { Check, ChevronDown, Copy, FileText, Info, RotateCcw, ShieldCheck, Sparkles, TriangleAlert, Volume2, Workflow } from "lucide-react";
+import { useEffect, useState } from "react";
 import { BrandMark } from "@/components/brand";
 import { useI18n } from "@/lib/i18n/provider";
 import type { AssistantResponse } from "@/lib/ai/types";
 import { DataCards } from "./data-cards";
 import { RichText } from "./rich-text";
 import { TracePanel } from "./trace-panel";
+import { speak, stopSpeaking, ttsSupported, useSpeakingId } from "./use-speech";
 import type { ChatError } from "./types";
 
 const enter = { initial: { opacity: 0, y: 8 }, animate: { opacity: 1, y: 0 }, transition: { duration: 0.22, ease: "easeOut" as const } };
@@ -16,7 +17,7 @@ const enter = { initial: { opacity: 0, y: 8 }, animate: { opacity: 1, y: 0 }, tr
 export function UserBubble({ content }: { content: string }) {
   return (
     <motion.div {...enter} className="flex justify-end">
-      <div className="max-w-[85%] whitespace-pre-wrap break-words rounded-2xl rounded-br-md bg-indigo-600 px-4 py-2.5 text-[15px] leading-relaxed text-white shadow-sm sm:max-w-[75%]">
+      <div className="max-w-[85%] whitespace-pre-wrap break-words rounded-2xl rounded-br-md bg-gradient-to-br from-indigo-500 to-indigo-700 px-4 py-2.5 text-[15px] leading-relaxed text-white shadow-lg shadow-indigo-600/25 sm:max-w-[75%]">
         {content}
       </div>
     </motion.div>
@@ -32,10 +33,13 @@ function Avatar() {
 }
 
 export function AssistantMessage({ response }: { response: AssistantResponse }) {
-  const { t, fmt } = useI18n();
+  const { t, fmt, locale } = useI18n();
   const [showTrace, setShowTrace] = useState(false);
   const [copied, setCopied] = useState(false);
+  const [canSpeak, setCanSpeak] = useState(false);
   const r = response;
+  const speaking = useSpeakingId() === r.id;
+  useEffect(() => setCanSpeak(ttsSupported()), []);
   const isRules = r.engine === "rules";
 
   async function copy() {
@@ -67,7 +71,8 @@ export function AssistantMessage({ response }: { response: AssistantResponse }) 
           </p>
         ) : null}
 
-        <div className="text-[15px] leading-relaxed text-slate-800 dark:text-slate-200">
+        <div className="relative overflow-hidden rounded-2xl rounded-tl-md border border-slate-200/80 bg-white/75 px-4 py-3 text-[15px] leading-relaxed text-slate-800 shadow-sm backdrop-blur-md dark:border-white/10 dark:bg-slate-900/55 dark:text-slate-200">
+          <span aria-hidden className={`absolute inset-y-0 left-0 w-[3px] bg-gradient-to-b ${isRules ? "from-emerald-400 to-teal-500" : "from-indigo-400 via-indigo-600 to-mint-400"}`} />
           <RichText text={r.reply} />
         </div>
 
@@ -123,6 +128,30 @@ export function AssistantMessage({ response }: { response: AssistantResponse }) 
               <span>{t.chat.trace}</span>
               <ChevronDown className={`h-3.5 w-3.5 transition ${showTrace ? "rotate-180" : ""}`} aria-hidden />
             </button>
+            {canSpeak ? (
+              <button
+                type="button"
+                onClick={() => (speaking ? stopSpeaking() : speak(r.id, r.reply, locale))}
+                aria-pressed={speaking}
+                aria-label={speaking ? t.chat.stopListen : t.chat.listen}
+                title={speaking ? t.chat.stopListen : t.chat.listen}
+                className={`inline-flex h-9 w-9 items-center justify-center rounded-md transition ${
+                  speaking
+                    ? "bg-indigo-50 text-indigo-600 dark:bg-indigo-500/15 dark:text-indigo-300"
+                    : "hover:bg-slate-100 hover:text-slate-800 dark:hover:bg-white/5 dark:hover:text-slate-200"
+                }`}
+              >
+                {speaking ? (
+                  <span className="flex h-4 items-end gap-[2px]" aria-hidden>
+                    {[0, 1, 2].map((i) => (
+                      <span key={i} className="w-[3px] animate-pulse-dot rounded-full bg-current" style={{ height: `${[55, 100, 70][i]}%`, animationDelay: `${i * 140}ms` }} />
+                    ))}
+                  </span>
+                ) : (
+                  <Volume2 className="h-4 w-4" />
+                )}
+              </button>
+            ) : null}
             <button
               type="button"
               onClick={copy}
@@ -178,14 +207,36 @@ export function ErrorMessage({ error, onRetry }: { error: ChatError; onRetry?: (
   );
 }
 
+/** Ответ, который «печатается» прямо сейчас (стриминг). */
+export function StreamingMessage({ text, label }: { text: string; label: string }) {
+  return (
+    <motion.div {...enter} className="flex gap-3" aria-live="polite" aria-busy="true">
+      <Avatar />
+      <div className="min-w-0 flex-1 space-y-2">
+        <div className="relative overflow-hidden rounded-2xl rounded-tl-md border border-slate-200/80 bg-white/75 px-4 py-3 text-[15px] leading-relaxed text-slate-800 shadow-sm backdrop-blur-md dark:border-white/10 dark:bg-slate-900/55 dark:text-slate-200">
+          <span aria-hidden className="absolute inset-y-0 left-0 w-[3px] animate-pulse bg-gradient-to-b from-indigo-400 via-indigo-600 to-mint-400" />
+          <div className="typing-caret">
+            <RichText text={text || "​"} />
+          </div>
+        </div>
+        <p className="text-shimmer animate-shimmer pl-1 text-[12px] font-medium">{label}</p>
+      </div>
+    </motion.div>
+  );
+}
+
 export function ThinkingMessage({ label }: { label: string }) {
   return (
     <motion.div {...enter} className="flex gap-3" role="status" aria-live="polite">
       <Avatar />
-      <div className="inline-flex items-center gap-3 rounded-2xl rounded-bl-md border border-slate-200 bg-white px-4 py-3 dark:border-white/10 dark:bg-slate-900/60">
+      <div className="inline-flex items-center gap-3 rounded-2xl rounded-tl-md border border-slate-200/80 bg-white/75 px-4 py-3 shadow-sm backdrop-blur-md dark:border-white/10 dark:bg-slate-900/55">
         <span className="flex gap-1" aria-hidden>
           {[0, 1, 2].map((i) => (
-            <span key={i} className="h-1.5 w-1.5 animate-pulse-dot rounded-full bg-indigo-500" style={{ animationDelay: `${i * 160}ms` }} />
+            <span
+              key={i}
+              className={`h-1.5 w-1.5 animate-pulse-dot rounded-full ${i === 1 ? "bg-mint-400" : "bg-indigo-500"}`}
+              style={{ animationDelay: `${i * 160}ms` }}
+            />
           ))}
         </span>
         <AnimatePresence mode="wait">
@@ -195,7 +246,7 @@ export function ThinkingMessage({ label }: { label: string }) {
             animate={{ opacity: 1, y: 0 }}
             exit={{ opacity: 0, y: -4 }}
             transition={{ duration: 0.18 }}
-            className="text-[13px] text-slate-500 dark:text-slate-400"
+            className="text-shimmer animate-shimmer text-[13px] font-medium"
           >
             {label}
           </motion.span>

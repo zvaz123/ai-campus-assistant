@@ -20,6 +20,7 @@ import type {
   GradeRecord,
   Lesson,
   Room,
+  StudentRisk,
   UniversityProvider,
 } from "./types";
 
@@ -178,6 +179,65 @@ export class PostgresProvider implements UniversityProvider {
         maxAbsences: r.max_absences === null ? null : Number(r.max_absences),
       }),
     );
+  }
+
+  /** Студенты групп и дисциплин преподавателя (по расписанию), близкие к лимиту пропусков. */
+  async getStudentsAtRisk(teacher: CampusUser): Promise<StudentRisk[]> {
+    if (teacher.role !== "teacher") return [];
+    const rows = await this.q<{
+      full_name: string;
+      group_code: string | null;
+      course_name: string;
+      held: number;
+      absences: number;
+      excused: number;
+      total_lessons: number | null;
+      max_absences: number | null;
+    }>(
+      `WITH taught AS (
+         SELECT DISTINCT group_code, course_name
+           FROM ${this.s}.schedule
+          WHERE lower(teacher_email) = lower($1)
+       )
+       SELECT u.full_name, u.group_code, a.course_name,
+              COUNT(*)::int                                                 AS held,
+              COUNT(*) FILTER (WHERE a.status IN ('absent','excused'))::int AS absences,
+              COUNT(*) FILTER (WHERE a.status = 'excused')::int             AS excused,
+              MAX(l.total_lessons)                                          AS total_lessons,
+              MAX(l.max_absences)                                           AS max_absences
+         FROM ${this.s}.attendance a
+         JOIN ${this.s}.users u ON u.id::text = a.user_id::text
+         JOIN taught t ON t.group_code = u.group_code AND t.course_name = a.course_name
+         LEFT JOIN ${this.s}.course_limits l ON l.course_name = a.course_name AND l.group_code = u.group_code
+        GROUP BY u.full_name, u.group_code, a.course_name`,
+      [teacher.email],
+    );
+    return rows
+      .map((r) => {
+        const s = buildAttendanceSummary({
+          courseName: r.course_name,
+          held: Number(r.held),
+          absences: Number(r.absences),
+          excused: Number(r.excused),
+          totalLessons: r.total_lessons === null ? null : Number(r.total_lessons),
+          maxAbsences: r.max_absences === null ? null : Number(r.max_absences),
+        });
+        return { r, s };
+      })
+      .filter(({ s }) => s.status !== "ok")
+      .map(({ r, s }) => ({
+        studentName: r.full_name,
+        groupCode: r.group_code,
+        courseName: r.course_name,
+        absences: s.absences,
+        excused: s.excused,
+        maxAbsences: s.maxAbsences,
+        remainingBeforeLimit: s.remainingBeforeLimit,
+        attendancePercent: s.attendancePercent,
+        status: s.status as StudentRisk["status"],
+      }))
+      .sort((a, b) => a.remainingBeforeLimit - b.remainingBeforeLimit)
+      .slice(0, 50);
   }
 
   async getGrades(user: CampusUser): Promise<GradeRecord[]> {

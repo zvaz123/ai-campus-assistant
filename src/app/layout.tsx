@@ -10,6 +10,8 @@ export const metadata: Metadata = {
     "Персональный цифровой кампус-ассистент Северо-Казахстанского университета имени Манаша Козыбаева: расписание, пропуски, задания LMS и регламенты.",
   applicationName: "AI Campus Assistant",
   robots: { index: false, follow: false },
+  appleWebApp: { capable: true, title: "AI Campus", statusBarStyle: "black-translucent" },
+  formatDetection: { telephone: false },
 };
 
 export const viewport: Viewport = {

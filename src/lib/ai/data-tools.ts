@@ -16,7 +16,7 @@ export interface DataResult {
 
 const EMPTY: DataResult = { facts: null, cards: [], detail: "—" };
 
-function findCurrent(lessons: Lesson[], nowMin: number) {
+export function findCurrent(lessons: Lesson[], nowMin: number) {
   const active = lessons.filter((l) => !l.cancelled);
   const now = active.find((l) => toMinutes(l.start) <= nowMin && nowMin < toMinutes(l.end));
   if (now) return { status: "now" as const, lesson: now, minutes: toMinutes(now.end) - nowMin };
@@ -36,7 +36,23 @@ export async function fetchData(
 
   switch (intent) {
     case "attendance": {
-      if (user.role !== "student") return { ...EMPTY, studentOnly: true, detail: "student_only" };
+      if (user.role !== "student") {
+        // Преподаватель: студенты его групп, близкие к лимиту пропусков
+        if (!provider.getStudentsAtRisk) return { ...EMPTY, studentOnly: true, detail: "student_only" };
+        const all = await provider.getStudentsAtRisk(user);
+        const items = course ? all.filter((s) => s.courseName === course) : all;
+        return {
+          facts: {
+            legend: "studentsAtRisk = students of the teacher's groups close to (warning) or over (critical) the unexcused absence limit.",
+            course,
+            critical: items.filter((s) => s.status === "critical").length,
+            warning: items.filter((s) => s.status === "warning").length,
+            studentsAtRisk: items.slice(0, 15),
+          },
+          cards: [{ type: "at_risk", items }],
+          detail: `getStudentsAtRisk(teacher) → ${all.length}${course ? ` · filter=${course} → ${items.length}` : ""}`,
+        };
+      }
       const items = await provider.getAttendance(user);
       const focus = course ? items.find((i) => i.courseName === course) ?? null : null;
       const sorted = focus ? [focus, ...items.filter((i) => i !== focus)] : items;

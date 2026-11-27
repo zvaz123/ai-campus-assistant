@@ -14,6 +14,7 @@ import type {
   GradeRecord,
   Lesson,
   Room,
+  StudentRisk,
   UniversityProvider,
 } from "./types";
 
@@ -151,6 +152,17 @@ const ATTENDANCE_RAW = [
   { courseName: "Казахский язык", totalLessons: 30, held: 20, absences: 4, excused: 0, maxAbsences: 6 },
   { courseName: "История Казахстана", totalLessons: 15, held: 8, absences: 0, excused: 0, maxAbsences: 3 },
   { courseName: "Физическая культура", totalLessons: 30, held: 10, absences: 1, excused: 1, maxAbsences: 6 },
+];
+
+/** Журнал групп для преподавателя (вымышленные студенты). */
+const GROUP_ATTENDANCE_RAW = [
+  { studentName: "Айдана Нурланова", groupCode: "ИС-22", courseName: "Физика", totalLessons: 75, held: 56, absences: 7, excused: 1, maxAbsences: 8 },
+  { studentName: "Ерлан Сапаров", groupCode: "ИС-22", courseName: "Физика", totalLessons: 75, held: 56, absences: 10, excused: 1, maxAbsences: 8 },
+  { studentName: "Мария Ким", groupCode: "ИС-22", courseName: "Физика", totalLessons: 75, held: 56, absences: 2, excused: 0, maxAbsences: 8 },
+  { studentName: "Тимур Абенов", groupCode: "ИС-22", courseName: "Физика", totalLessons: 75, held: 56, absences: 6, excused: 0, maxAbsences: 8 },
+  { studentName: "Алина Жакупова", groupCode: "ВТ-23", courseName: "Физика", totalLessons: 60, held: 40, absences: 8, excused: 2, maxAbsences: 8 },
+  { studentName: "Денис Орлов", groupCode: "ВТ-23", courseName: "Физика", totalLessons: 60, held: 40, absences: 9, excused: 0, maxAbsences: 8 },
+  { studentName: "Асель Муратова", groupCode: "ВТ-23", courseName: "Физика", totalLessons: 60, held: 40, absences: 1, excused: 1, maxAbsences: 8 },
 ];
 
 const GRADES_RAW = [
@@ -336,6 +348,26 @@ export class DemoProvider implements UniversityProvider {
       ),
     );
     return [...names];
+  }
+
+  async getStudentsAtRisk(teacher: CampusUser): Promise<StudentRisk[]> {
+    if (teacher.role !== "teacher") return [];
+    const taught = new Set(SLOTS.filter((s) => s.teacher === teacher.fullName).map((s) => `${s.group}|${s.course}`));
+    return GROUP_ATTENDANCE_RAW.filter((r) => taught.has(`${r.groupCode}|${r.courseName}`))
+      .map((r) => ({ r, s: buildAttendanceSummary(r) }))
+      .filter(({ s }) => s.status !== "ok")
+      .map(({ r, s }) => ({
+        studentName: r.studentName,
+        groupCode: r.groupCode,
+        courseName: r.courseName,
+        absences: s.absences,
+        excused: s.excused,
+        maxAbsences: s.maxAbsences,
+        remainingBeforeLimit: s.remainingBeforeLimit,
+        attendancePercent: s.attendancePercent,
+        status: s.status as StudentRisk["status"],
+      }))
+      .sort((a, b) => a.remainingBeforeLimit - b.remainingBeforeLimit);
   }
 
   async health() {

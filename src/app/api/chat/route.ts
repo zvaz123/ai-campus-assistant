@@ -6,7 +6,7 @@ import { rateLimit } from "@/lib/auth/rate-limit";
 import { getProvider } from "@/lib/university";
 import { runRuleEngine } from "@/lib/ai/rule-engine";
 import { runLlmEngine } from "@/lib/ai/llm-engine";
-import { INTENTS } from "@/lib/ai/types";
+import { INTENTS, type EngineContext, type StreamEvent } from "@/lib/ai/types";
 import { LOCALES } from "@/lib/i18n/locales";
 
 export const runtime = "nodejs";
@@ -22,6 +22,8 @@ const Body = z.object({
     .array(z.object({ role: z.enum(["user", "assistant"]), content: z.string().max(4000) }))
     .max(12)
     .default([]),
+  /** true — ответ приходит потоком NDJSON (этапы → текст по частям → итог) */
+  stream: z.boolean().optional(),
 });
 
 export async function POST(req: Request) {
@@ -34,12 +36,46 @@ export async function POST(req: Request) {
   const rl = rateLimit(`chat:${session.sub}`, config.chatRateLimitPerMinute, 60_000);
   if (!rl.ok) return NextResponse.json({ error: "rate_limited", retryAfter: rl.retryAfterSec }, { status: 429 });
 
-  const { message, engine, locale, history, lastIntent } = parsed.data;
+  const { message, engine, locale, history, lastIntent, stream } = parsed.data;
   const user = sessionToUser(session);
   const provider = getProvider();
+  const run = (ctx: EngineContext) => (engine === "llm" ? runLlmEngine(ctx, user, provider) : runRuleEngine(ctx, user, provider));
+  const baseCtx: EngineContext = { message, locale, history, lastIntent: lastIntent ?? null };
+
+  if (stream) {
+    const enc = new TextEncoder();
+    const body = new ReadableStream<Uint8Array>({
+      async start(controller) {
+        let closed = false;
+        const send = (e: StreamEvent) => {
+          if (closed) return;
+          try {
+            controller.enqueue(enc.encode(`${JSON.stringify(e)}\n`));
+          } catch {
+            closed = true; // клиент ушёл
+          }
+        };
+        try {
+          const response = await run({ ...baseCtx, onEvent: send });
+          send({ type: "done", response });
+        } catch (e) {
+          console.error("[chat] stream error:", e);
+          send({ type: "error" });
+        }
+        if (!closed) controller.close();
+      },
+    });
+    return new Response(body, {
+      headers: {
+        "Content-Type": "application/x-ndjson; charset=utf-8",
+        "Cache-Control": "no-cache, no-transform",
+        "X-Accel-Buffering": "no",
+      },
+    });
+  }
+
   try {
-    const ctx = { message, locale, history, lastIntent: lastIntent ?? null };
-    const result = engine === "llm" ? await runLlmEngine(ctx, user, provider) : await runRuleEngine(ctx, user, provider);
+    const result = await run(baseCtx);
     return NextResponse.json(result);
   } catch (e) {
     console.error("[chat] error:", e);

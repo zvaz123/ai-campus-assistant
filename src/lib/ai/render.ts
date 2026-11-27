@@ -4,7 +4,7 @@
  */
 import type { Locale } from "@/lib/i18n/locales";
 import { LOCALE_TAGS } from "@/lib/i18n/locales";
-import type { Assignment, AttendanceSummary, CampusUser, FinanceStatus, GradeRecord, Lesson, Room } from "@/lib/university/types";
+import type { Assignment, AttendanceSummary, CampusUser, FinanceStatus, GradeRecord, Lesson, Room, StudentRisk } from "@/lib/university/types";
 import type { DataResult } from "./data-tools";
 import type { Intent } from "./types";
 
@@ -287,6 +287,40 @@ function financeText(f: FinanceStatus | null, locale: Locale): string {
   } as L)[locale];
 }
 
+// ---------- преподаватель: студенты в зоне риска ----------
+function atRiskText(items: StudentRisk[], locale: Locale): string {
+  if (!items.length) {
+    return ({
+      ru: "Отлично: никто из студентов ваших групп не приближается к лимиту пропусков ✅",
+      kk: "Тамаша: топтарыңыздағы студенттердің ешқайсысы қалдыру шегіне жақындаған жоқ ✅",
+      en: "Great news: none of your students are close to the absence limit ✅",
+    } as L)[locale];
+  }
+  const crit = items.filter((s) => s.status === "critical");
+  const warn = items.filter((s) => s.status === "warning");
+  const names = (list: StudentRisk[]) =>
+    list
+      .slice(0, 4)
+      .map((s) => `${s.studentName} (${s.groupCode ?? "—"})`)
+      .join(", ") + (list.length > 4 ? "…" : "");
+  if (locale === "ru") {
+    let s = `В зоне риска **${items.length}** ${pluralRu(items.length, ["студент", "студента", "студентов"])}.`;
+    if (crit.length) s += ` ⛔ Лимит исчерпан: ${names(crit)}.`;
+    if (warn.length) s += ` ⚠️ Близко к лимиту: ${names(warn)}.`;
+    return `${s} Подробности — в карточке ниже.`;
+  }
+  if (locale === "kk") {
+    let s = `Қауіп аймағында **${items.length}** студент.`;
+    if (crit.length) s += ` ⛔ Шек таусылды: ${names(crit)}.`;
+    if (warn.length) s += ` ⚠️ Шекке жақын: ${names(warn)}.`;
+    return `${s} Толығырақ — төмендегі карточкада.`;
+  }
+  let s = `**${items.length}** ${items.length === 1 ? "student is" : "students are"} at risk.`;
+  if (crit.length) s += ` ⛔ Limit reached: ${names(crit)}.`;
+  if (warn.length) s += ` ⚠️ Close to the limit: ${names(warn)}.`;
+  return `${s} Details are in the card below.`;
+}
+
 // ---------- общие ----------
 export function greetingText(user: CampusUser, locale: Locale): string {
   const n = firstName(user);
@@ -335,6 +369,8 @@ export function renderData(intent: Intent, data: DataResult, user: CampusUser, l
   const f = (data.facts ?? {}) as Record<string, unknown>;
   switch (intent) {
     case "attendance": {
+      const risk = data.cards.find((c) => c.type === "at_risk");
+      if (risk && risk.type === "at_risk") return atRiskText(risk.items, locale);
       const card = data.cards.find((c) => c.type === "attendance");
       const items = card && card.type === "attendance" ? card.items : [];
       if (!items.length) return ({ ru: "Данные о посещаемости пока не загружены.", kk: "Қатысу туралы деректер әлі жүктелмеген.", en: "Attendance data is not available yet." } as L)[locale];

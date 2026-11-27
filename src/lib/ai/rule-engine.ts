@@ -30,7 +30,9 @@ export function toSources(hits: SearchHit[]): Source[] {
 export async function runRuleEngine(ctx: EngineContext, user: CampusUser, provider: UniversityProvider): Promise<AssistantResponse> {
   const t0 = performance.now();
   const trace: TraceStep[] = [];
+  const emit = ctx.onEvent ?? (() => {});
 
+  emit({ type: "stage", key: "rules" });
   let t = performance.now();
   const courseNames = await provider.getCourseNames(user).catch(() => [] as string[]);
   const nlu = classifyRules(ctx.message, courseNames, ctx.lastIntent);
@@ -50,6 +52,7 @@ export async function runRuleEngine(ctx: EngineContext, user: CampusUser, provid
   let cards: AssistantResponse["cards"] = [];
 
   if (DATA_INTENTS.includes(nlu.intent)) {
+    emit({ type: "stage", key: "data" });
     t = performance.now();
     const data = await fetchData(nlu.intent, nlu.entities, user, provider);
     trace.push({ key: "data", status: "ok", ms: ms(t), detail: data.detail });

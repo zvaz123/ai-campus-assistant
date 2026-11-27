@@ -212,6 +212,7 @@ UNIVERSITY_API_TOKEN=длинный_секретный_токен
 | `GET /rooms?q=…` | `{ "items": [ { "code", "building", "floor", "description", "mapUrl" } ] }` |
 | `GET /finance?user_id=…` | `{ "finance": { "paymentType": "grant"/"paid", "contractAmount", "paidAmount", "debt", "nextDueDate", "currency": "KZT" } }` или `{ "finance": null }` |
 | `GET /courses?user_id=…` | `{ "items": ["Физика", "Математический анализ", …] }` — названия дисциплин пользователя (для распознавания «по физике») |
+| `GET /teacher/at-risk?user_id=…` *(необязательно)* | `{ "items": [ { "studentName", "groupCode", "courseName", "absences", "excused", "maxAbsences", "remainingBeforeLimit", "attendancePercent", "status": "warning"/"critical" } ] }` — студенты групп преподавателя у лимита пропусков. Если эндпоинта нет, раздел будет пустым |
 | `GET /health` | `200` — шлюз и БД доступны |
 
 Требования к шлюзу: HTTPS, проверка токена, ответ < 3 с, отдавать данные **только** для переданного `user_id`, ограничение частоты `/auth/verify` (защита от перебора паролей). Проверка: `npm run db:check` (для `rest` вызывает `/health`).

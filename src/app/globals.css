@@ -40,4 +40,71 @@ body {
     scrollbar-width: thin;
     scrollbar-color: rgb(148 163 184 / 0.35) transparent;
   }
+
+  /* Тонкая сетка-«миллиметровка» с затуханием к краям */
+  .bg-grid {
+    background-image:
+      linear-gradient(to right, rgb(69 112 224 / 0.07) 1px, transparent 1px),
+      linear-gradient(to bottom, rgb(69 112 224 / 0.07) 1px, transparent 1px);
+    background-size: 32px 32px;
+    mask-image: radial-gradient(ellipse 80% 60% at 50% 0%, black 30%, transparent 75%);
+    -webkit-mask-image: radial-gradient(ellipse 80% 60% at 50% 0%, black 30%, transparent 75%);
+  }
+  .dark .bg-grid {
+    background-image:
+      linear-gradient(to right, rgb(255 255 255 / 0.045) 1px, transparent 1px),
+      linear-gradient(to bottom, rgb(255 255 255 / 0.045) 1px, transparent 1px);
+  }
+
+  /* Переливающийся фирменный градиент для заголовков */
+  .text-brand-gradient {
+    background-image: linear-gradient(100deg, #2c57c0 0%, #4570e0 35%, #52b7a9 65%, #4570e0 100%);
+    background-size: 200% auto;
+    -webkit-background-clip: text;
+    background-clip: text;
+    color: transparent;
+  }
+  .dark .text-brand-gradient {
+    background-image: linear-gradient(100deg, #abc6fe 0%, #6c97f2 35%, #88dccb 65%, #6c97f2 100%);
+  }
+
+  /* Блик, пробегающий по тексту «думаю…» */
+  .text-shimmer {
+    background-image: linear-gradient(90deg, rgb(100 116 139) 0%, rgb(100 116 139) 40%, #4570e0 50%, rgb(100 116 139) 60%, rgb(100 116 139) 100%);
+    background-size: 200% 100%;
+    -webkit-background-clip: text;
+    background-clip: text;
+    color: transparent;
+  }
+  .dark .text-shimmer {
+    background-image: linear-gradient(90deg, rgb(148 163 184) 0%, rgb(148 163 184) 40%, #88dccb 50%, rgb(148 163 184) 60%, rgb(148 163 184) 100%);
+  }
+}
+
+/* Мигающий курсор в конце печатающегося ответа */
+.typing-caret > div > :last-child:not(ul):not(ol)::after,
+.typing-caret > div > :is(ul, ol):last-child > li:last-child::after {
+  content: "";
+  display: inline-block;
+  width: 2px;
+  height: 1.05em;
+  margin-left: 3px;
+  vertical-align: -0.15em;
+  border-radius: 2px;
+  background: #4570e0;
+  animation: caret-blink 1s steps(1) infinite;
+}
+@keyframes caret-blink {
+  50% {
+    opacity: 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+  }
 }

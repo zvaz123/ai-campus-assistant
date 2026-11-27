@@ -89,6 +89,19 @@ export interface FinanceStatus {
   currency: string;
 }
 
+/** Студент, приближающийся к лимиту пропусков (для преподавателя). */
+export interface StudentRisk {
+  studentName: string;
+  groupCode: string | null;
+  courseName: string;
+  absences: number;
+  excused: number;
+  maxAbsences: number;
+  remainingBeforeLimit: number;
+  attendancePercent: number;
+  status: "warning" | "critical";
+}
+
 export interface ProviderHealth {
   ok: boolean;
   provider: string;
@@ -107,5 +120,7 @@ export interface UniversityProvider {
   getFinance(user: CampusUser): Promise<FinanceStatus | null>;
   /** Список дисциплин пользователя — нужен NLU для распознавания предмета в вопросе. */
   getCourseNames(user: CampusUser): Promise<string[]>;
+  /** Для преподавателя: студенты его групп и дисциплин, близкие к лимиту пропусков (необязательно). */
+  getStudentsAtRisk?(teacher: CampusUser): Promise<StudentRisk[]>;
   health(): Promise<ProviderHealth>;
 }

@@ -17,6 +17,8 @@ const DEMO_ACCOUNTS = [
 ];
 const DEMO_PASSWORD = "Demo2026!";
 
+const AUTHORS = ["Степан Григорьев", "Роман Беев", "Влад Пахомов"];
+
 export function LoginScreen({ demo, domains }: { demo: boolean; domains: string[] }) {
   const { t, fmt } = useI18n();
   const router = useRouter();
@@ -62,18 +64,31 @@ export function LoginScreen({ demo, domains }: { demo: boolean; domains: string[
   return (
     <div className="grid min-h-dvh lg:grid-cols-[1.05fr_1fr]">
       {/* Левая панель — концепция проекта */}
-      <section className="relative hidden overflow-hidden bg-slate-950 text-white lg:flex lg:flex-col lg:justify-between lg:p-12 xl:p-16">
+      <section className="relative hidden overflow-hidden bg-gradient-to-br from-[#0b1730] via-navy to-[#050a16] text-white lg:flex lg:flex-col lg:justify-between lg:p-12 xl:p-16">
         <div
           aria-hidden
-          className="pointer-events-none absolute -left-40 -top-40 h-[520px] w-[520px] rounded-full bg-indigo-600/25 blur-3xl"
+          className="pointer-events-none absolute -left-40 -top-40 h-[520px] w-[520px] animate-aurora rounded-full bg-indigo-500/30 blur-3xl"
         />
-        <div aria-hidden className="pointer-events-none absolute -bottom-48 right-[-120px] h-[460px] w-[460px] rounded-full bg-sky-500/10 blur-3xl" />
+        <div aria-hidden className="pointer-events-none absolute -bottom-48 right-[-120px] h-[460px] w-[460px] animate-aurora-slow rounded-full bg-sky-400/15 blur-3xl" />
+        <div aria-hidden className="pointer-events-none absolute right-[10%] top-[30%] h-[260px] w-[260px] animate-aurora rounded-full bg-mint-400/10 blur-3xl" />
+        <div aria-hidden className="bg-grid pointer-events-none absolute inset-0 opacity-60" />
         <div className="relative">
           <Brand subtitle={t.meta.university} />
         </div>
 
+        <motion.div
+          initial={{ opacity: 0, scale: 0.7, y: 20 }}
+          animate={{ opacity: 1, scale: 1, y: 0 }}
+          transition={{ type: "spring", stiffness: 160, damping: 14, delay: 0.15 }}
+          className="pointer-events-none absolute right-12 top-10 xl:right-16 xl:top-14"
+        >
+          <div className="animate-float">
+            <BrandMark size={136} glow />
+          </div>
+        </motion.div>
+
         <div className="relative max-w-xl">
-          <span className="inline-flex items-center rounded-full bg-indigo-500/15 px-3 py-1 text-xs font-semibold uppercase tracking-wider text-indigo-300 ring-1 ring-inset ring-indigo-400/20">
+          <span className="inline-flex items-center rounded-full bg-mint-400/10 px-3 py-1 text-xs font-semibold uppercase tracking-wider text-mint-300 ring-1 ring-inset ring-mint-400/25">
             {t.login.badge}
           </span>
           <h1 className="mt-6 text-4xl font-semibold leading-[1.1] tracking-tight xl:text-5xl">{t.login.heroTitle}</h1>
@@ -83,11 +98,17 @@ export function LoginScreen({ demo, domains }: { demo: boolean; domains: string[
             {t.login.pipeline.map((step, i) => {
               const Icon = pipelineIcons[i];
               return (
-                <li key={step} className="flex items-center gap-4 rounded-xl border border-white/10 bg-white/[0.03] px-4 py-3">
+                <motion.li
+                  key={step}
+                  initial={{ opacity: 0, x: -16 }}
+                  animate={{ opacity: 1, x: 0 }}
+                  transition={{ duration: 0.4, delay: 0.3 + i * 0.12 }}
+                  className="flex items-center gap-4 rounded-xl border border-white/10 bg-white/[0.04] px-4 py-3 backdrop-blur-sm transition hover:border-indigo-400/40 hover:bg-white/[0.07]"
+                >
                   <span className="font-mono text-sm font-semibold text-indigo-300">0{i + 1}</span>
                   <Icon className="h-5 w-5 text-slate-400" aria-hidden />
                   <span className="text-[15px] text-slate-200">{step}</span>
-                </li>
+                </motion.li>
               );
             })}
           </ol>
@@ -97,7 +118,7 @@ export function LoginScreen({ demo, domains }: { demo: boolean; domains: string[
           {t.login.stats.map((s) => (
             <div key={s.label}>
               <dt className="sr-only">{s.label}</dt>
-              <dd className="text-2xl font-semibold tracking-tight text-white">{s.value}</dd>
+              <dd className="bg-gradient-to-r from-white to-mint-200 bg-clip-text text-2xl font-semibold tracking-tight text-transparent">{s.value}</dd>
               <dd className="mt-1 text-sm text-slate-400">{s.label}</dd>
             </div>
           ))}
@@ -116,7 +137,7 @@ export function LoginScreen({ demo, domains }: { demo: boolean; domains: string[
           </div>
         </div>
 
-        <div className="flex flex-1 items-center justify-center py-10">
+        <div className="flex flex-1 items-center justify-center py-6">
           <motion.div
             initial={{ opacity: 0, y: 12 }}
             animate={{ opacity: 1, y: 0 }}
@@ -186,7 +207,7 @@ export function LoginScreen({ demo, domains }: { demo: boolean; domains: string[
               <button
                 type="submit"
                 disabled={loading}
-                className="group inline-flex h-12 w-full items-center justify-center gap-2 rounded-lg bg-indigo-600 px-4 text-[15px] font-semibold text-white shadow-sm transition hover:bg-indigo-500 disabled:cursor-wait disabled:opacity-80"
+                className="group inline-flex h-12 w-full items-center justify-center gap-2 rounded-lg bg-gradient-to-r from-indigo-500 via-indigo-600 to-indigo-700 bg-[length:200%_auto] px-4 text-[15px] font-semibold text-white shadow-lg shadow-indigo-600/30 transition-[background-position,box-shadow] duration-500 hover:bg-right hover:shadow-indigo-500/40 disabled:cursor-wait disabled:opacity-80"
               >
                 {loading ? <LoaderCircle className="h-5 w-5 animate-spin" /> : null}
                 {loading ? t.login.submitting : t.login.submit}
@@ -200,7 +221,7 @@ export function LoginScreen({ demo, domains }: { demo: boolean; domains: string[
             </form>
 
             {demo ? (
-              <div className="mt-8 rounded-xl border border-amber-200 bg-amber-50 p-4 dark:border-amber-400/20 dark:bg-amber-400/[0.06]">
+              <div className="mt-6 rounded-xl border border-amber-200 bg-amber-50 p-4 dark:border-amber-400/20 dark:bg-amber-400/[0.06]">
                 <p className="text-sm font-semibold text-amber-900 dark:text-amber-200">{t.login.demoTitle}</p>
                 <p className="mt-1 text-[13px] text-amber-800/90 dark:text-amber-200/80">
                   {t.login.demoText} <code className="rounded bg-amber-100 px-1.5 py-0.5 font-mono text-[12px] dark:bg-amber-400/10">{DEMO_PASSWORD}</code>
@@ -230,7 +251,26 @@ export function LoginScreen({ demo, domains }: { demo: boolean; domains: string[
           </motion.div>
         </div>
 
-        <p className="text-center text-xs text-slate-500 dark:text-slate-500">{t.meta.universityFull}</p>
+        <div className="space-y-2 text-center">
+          <p className="text-[11px] font-semibold uppercase tracking-wider text-slate-400 dark:text-slate-500">{t.login.authors}</p>
+          <ul className="flex flex-wrap items-center justify-center gap-2">
+            {AUTHORS.map((name) => (
+              <li
+                key={name}
+                className="inline-flex items-center gap-2 rounded-full border border-slate-200 bg-white/70 py-1 pl-1 pr-3 text-[13px] font-medium text-slate-700 shadow-sm dark:border-white/10 dark:bg-white/[0.04] dark:text-slate-200"
+              >
+                <span className="inline-flex h-6 w-6 items-center justify-center rounded-full bg-gradient-to-br from-indigo-500 to-mint-500 text-[10px] font-bold text-white">
+                  {name
+                    .split(" ")
+                    .map((w) => w[0])
+                    .join("")}
+                </span>
+                {name}
+              </li>
+            ))}
+          </ul>
+          <p className="pt-1 text-xs text-slate-500 dark:text-slate-500">{t.meta.universityFull}</p>
+        </div>
       </section>
     </div>
   );

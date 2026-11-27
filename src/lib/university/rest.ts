@@ -13,6 +13,7 @@ import type {
   GradeRecord,
   Lesson,
   Room,
+  StudentRisk,
   UniversityProvider,
 } from "./types";
 
@@ -77,6 +78,14 @@ export class RestProvider implements UniversityProvider {
   }
   async getCourseNames(user: CampusUser): Promise<string[]> {
     return (await call<{ items: string[] }>(`/courses?${qs({ user_id: user.id })}`)).items ?? [];
+  }
+  async getStudentsAtRisk(teacher: CampusUser): Promise<StudentRisk[]> {
+    if (teacher.role !== "teacher") return [];
+    try {
+      return (await call<{ items: StudentRisk[] }>(`/teacher/at-risk?${qs({ user_id: teacher.id })}`)).items ?? [];
+    } catch {
+      return []; // эндпоинт необязательный
+    }
   }
   async health() {
     try {

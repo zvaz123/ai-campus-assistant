@@ -6,6 +6,7 @@ import type {
   GradeRecord,
   Lesson,
   Room,
+  StudentRisk,
 } from "@/lib/university/types";
 
 export type Engine = "rules" | "llm";
@@ -64,7 +65,8 @@ export type Card =
     }
   | { type: "homework"; items: Assignment[]; focus?: string | null }
   | { type: "rooms"; items: Room[]; query: string }
-  | { type: "finance"; data: FinanceStatus };
+  | { type: "finance"; data: FinanceStatus }
+  | { type: "at_risk"; items: StudentRisk[] };
 
 export interface Source {
   n: number;
@@ -100,9 +102,19 @@ export interface AssistantResponse {
   totalMs: number;
 }
 
+/** События потоковой выдачи ответа (NDJSON). */
+export type StreamEvent =
+  | { type: "stage"; key: TraceKey }
+  | { type: "delta"; text: string }
+  | { type: "reset" }
+  | { type: "done"; response: AssistantResponse }
+  | { type: "error" };
+
 export interface EngineContext {
   message: string;
   locale: Locale;
   history: ChatHistoryItem[];
   lastIntent?: Intent | null;
+  /** Если задан — движок сообщает о ходе работы и отдаёт текст по частям. */
+  onEvent?: (e: StreamEvent) => void;
 }

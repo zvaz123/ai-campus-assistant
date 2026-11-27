@@ -15,6 +15,7 @@ import {
   Navigation,
   TrendingUp,
   TriangleAlert,
+  UsersRound,
   Wallet,
 } from "lucide-react";
 import type { Card } from "@/lib/ai/types";
@@ -395,6 +396,54 @@ function FinanceCard({ card }: { card: Extract<Card, { type: "finance" }> }) {
   );
 }
 
+function AtRiskCard({ card }: { card: Extract<Card, { type: "at_risk" }> }) {
+  const { t, fmt } = useI18n();
+  return (
+    <Shell icon={UsersRound} title={t.cards.atRisk} aside={<span className="text-xs font-semibold tabular-nums text-slate-500 dark:text-slate-400">{card.items.length}</span>}>
+      {card.items.length === 0 ? (
+        <p className="flex items-center gap-2 py-1 text-sm text-slate-600 dark:text-slate-300">
+          <CircleCheck className="h-4 w-4 text-emerald-500" /> {t.cards.atRiskNone}
+        </p>
+      ) : (
+        <ul className="divide-y divide-slate-100 dark:divide-white/5">
+          {card.items.map((s) => {
+            const unexcused = Math.max(0, s.absences - s.excused);
+            const pct = Math.min(100, Math.round((unexcused / Math.max(1, s.maxAbsences)) * 100));
+            const critical = s.status === "critical";
+            return (
+              <li key={`${s.studentName}-${s.groupCode}-${s.courseName}`} className="flex items-center gap-3 py-2.5">
+                <span
+                  className={`inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-xs font-bold text-white ${critical ? "bg-gradient-to-br from-red-500 to-rose-600" : "bg-gradient-to-br from-amber-400 to-orange-500"}`}
+                >
+                  {s.studentName
+                    .split(/\s+/)
+                    .slice(0, 2)
+                    .map((w) => w[0])
+                    .join("")}
+                </span>
+                <div className="min-w-0 flex-1">
+                  <div className="flex items-baseline justify-between gap-2">
+                    <span className="truncate text-[15px] font-medium text-slate-900 dark:text-white">{s.studentName}</span>
+                    <span className={`shrink-0 text-xs font-semibold ${critical ? "text-red-600 dark:text-red-400" : "text-amber-600 dark:text-amber-400"}`}>
+                      {critical ? t.cards.limitReached : fmt(t.cards.remaining, { n: s.remainingBeforeLimit })}
+                    </span>
+                  </div>
+                  <div className="mt-0.5 text-xs text-slate-500 dark:text-slate-400">
+                    {[s.groupCode, s.courseName].filter(Boolean).join(" · ")} · {unexcused}/{s.maxAbsences} ({fmt(t.cards.limit, { n: s.maxAbsences })})
+                  </div>
+                  <div className="mt-1.5 h-1.5 overflow-hidden rounded-full bg-slate-100 dark:bg-white/10">
+                    <div className={`h-full rounded-full ${critical ? "bg-red-500" : "bg-amber-500"}`} style={{ width: `${Math.max(6, pct)}%` }} />
+                  </div>
+                </div>
+              </li>
+            );
+          })}
+        </ul>
+      )}
+    </Shell>
+  );
+}
+
 export function DataCards({ cards }: { cards: Card[] }) {
   if (!cards.length) return null;
   return (
@@ -415,6 +464,8 @@ export function DataCards({ cards }: { cards: Card[] }) {
             return <RoomsCard key={i} card={c} />;
           case "finance":
             return <FinanceCard key={i} card={c} />;
+          case "at_risk":
+            return <AtRiskCard key={i} card={c} />;
           default:
             return null;
         }

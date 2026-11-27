@@ -10,7 +10,7 @@ import { config } from "@/lib/config";
 import { campusNow } from "@/lib/university/time";
 import type { CampusUser, UniversityProvider } from "@/lib/university/types";
 import { fetchData, type DataResult } from "./data-tools";
-import { generate, isGeminiConfigured, parseJson, type GeminiContent } from "./gemini";
+import { generate, generateStream, isGeminiConfigured, parseJson, type GeminiContent, type GenerateOptions } from "./gemini";
 import { classifyRules, matchCourse } from "./nlu-rules";
 import { searchKnowledge, type SearchHit } from "./rag";
 import { renderData, studentOnlyText } from "./render";
@@ -152,7 +152,10 @@ export async function runLlmEngine(ctx: EngineContext, user: CampusUser, provide
   const trace: TraceStep[] = [];
   const courseNames = await provider.getCourseNames(user).catch(() => [] as string[]);
 
+  const emit = ctx.onEvent ?? (() => {});
+
   // ---------- 01. NLU ----------
+  emit({ type: "stage", key: "nlu" });
   let t = performance.now();
   let nlu: NluResult;
   try {
@@ -166,6 +169,7 @@ export async function runLlmEngine(ctx: EngineContext, user: CampusUser, provide
   }
 
   // ---------- 02. Database API Query + RAG ----------
+  emit({ type: "stage", key: "data" });
   t = performance.now();
   const isData = DATA_INTENTS.includes(nlu.intent);
   const data: DataResult = isData ? await fetchData(nlu.intent, nlu.entities, user, provider) : { facts: null, cards: [], detail: "—" };
@@ -200,24 +204,34 @@ export async function runLlmEngine(ctx: EngineContext, user: CampusUser, provide
   const deterministic = isData ? renderData(nlu.intent, data, user, ctx.locale) : "";
 
   // ---------- 03. Response Generation ----------
+  emit({ type: "stage", key: "generation" });
   t = performance.now();
   let reply: string;
   let model: string | null = null;
   let notice: AssistantResponse["notice"] = null;
   try {
-    const gen = await generate({
+    const genOpts: GenerateOptions = {
       system: generationSystem(user, ctx.locale),
       contents: [...historyContents(ctx.history), { role: "user", parts: [{ text: buildPrompt(nlu.intent, data, hits, ctx.message) }] }],
       temperature: 0.35,
       maxOutputTokens: 2048,
       timeoutMs: 22_000,
       attemptTimeoutMs: 9_000,
-    });
+    };
+    // Потоковый режим: текст уходит клиенту по мере генерации
+    const gen = ctx.onEvent
+      ? await generateStream(genOpts, (text) => emit({ type: "delta", text })).catch((e: Error) => {
+          if (e.message !== "stream_broken") throw e;
+          emit({ type: "reset" });
+          return generate(genOpts);
+        })
+      : await generate(genOpts);
     model = gen.model;
     reply = gen.text.replace(/\s*\[(?:DATA|CONTEXT|ДАННЫЕ|КОНТЕКСТ)(?:\s*\d+)?\]/gi, "");
     trace.push({ key: "generation", status: "ok", ms: ms(t), detail: `${gen.model} · ${hits.length} context chunks` });
 
     // ---------- Экспертная проверка ----------
+    emit({ type: "stage", key: "verify" });
     const tv = performance.now();
     const check = expertCheck({
       intent: nlu.intent,

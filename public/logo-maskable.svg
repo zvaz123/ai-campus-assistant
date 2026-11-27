@@ -1,0 +1,20 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" fill="none">
+  <!-- Вариант для «maskable»-иконки Android: фон во весь квадрат, кристалл в безопасной зоне -->
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="512" y2="512" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#0c1224"/>
+      <stop offset="1" stop-color="#141f45"/>
+    </linearGradient>
+  </defs>
+  <rect width="512" height="512" fill="url(#bg)"/>
+  <g transform="translate(256 258) scale(0.5) translate(-600 -455)" stroke="#b9c8ee" stroke-opacity="0.55" stroke-width="3" stroke-linejoin="round">
+    <path d="M600 133 404 301 600 329Z" fill="#6c97f2"/>
+    <path d="M600 133 796 301 600 329Z" fill="#abc6fe"/>
+    <path d="M404 301 600 329 460 540Z" fill="#2c57c0"/>
+    <path d="M796 301 600 329 740 540Z" fill="#4570e0"/>
+    <path d="M600 329 460 540 600 540Z" fill="#52b7a9"/>
+    <path d="M600 329 600 540 740 540Z" fill="#88dccb"/>
+    <path d="M460 540 600 540 600 778Z" fill="#1f5baa"/>
+    <path d="M600 540 740 540 600 778Z" fill="#2f82d2"/>
+  </g>
+</svg>
