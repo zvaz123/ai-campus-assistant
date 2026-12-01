@@ -1,26 +1,36 @@
 import "server-only";
+import { createClient } from "redis";
 /**
  * Общее хранилище для живого опроса, QR-отметки и демо-журнала посещаемости.
  *
  * На Vercel сайт работает сразу на нескольких серверах, и память одного сервера
- * не видна другим. Поэтому, если подключён Redis (Upstash: UPSTASH_REDIS_REST_URL /
- * UPSTASH_REDIS_REST_TOKEN или KV_REST_API_URL / KV_REST_API_TOKEN), данные хранятся там.
+ * не видна другим. Поэтому данные хранятся в Redis — подходит любой вариант подключения:
+ *   1) Upstash REST: UPSTASH_REDIS_REST_URL + UPSTASH_REDIS_REST_TOKEN или KV_REST_API_URL + KV_REST_API_TOKEN;
+ *   2) обычный Redis: REDIS_URL (redis:// или rediss://), например «Redis» из Vercel Marketplace.
  * Без Redis (локальная разработка, один сервер) — в памяти процесса.
  *
  * Операции с хешами (HSETNX) атомарны: одновременные ответы студентов не теряются.
  */
 
-const URL_ = process.env.UPSTASH_REDIS_REST_URL ?? process.env.KV_REST_API_URL;
-const TOKEN = process.env.UPSTASH_REDIS_REST_TOKEN ?? process.env.KV_REST_API_TOKEN;
+const REST_URL = process.env.UPSTASH_REDIS_REST_URL ?? process.env.KV_REST_API_URL;
+const REST_TOKEN = process.env.UPSTASH_REDIS_REST_TOKEN ?? process.env.KV_REST_API_TOKEN;
+const TCP_URL = process.env.REDIS_URL ?? process.env.KV_URL;
 
-export const kvBackend = (): "redis" | "memory" => (URL_ && TOKEN ? "redis" : "memory");
+type Backend = "redis-rest" | "redis-tcp" | "memory";
+const backend = (): Backend => (REST_URL && REST_TOKEN ? "redis-rest" : TCP_URL ? "redis-tcp" : "memory");
+
+/** Для /api/health: redis-rest | redis-tcp | memory. */
+export const kvBackend = (): Backend => backend();
+const usesRedis = () => backend() !== "memory";
+export const kvShared = usesRedis;
 
 type Cmd = (string | number)[];
 
-async function redis<T>(cmds: Cmd[]): Promise<T[]> {
-  const res = await fetch(`${URL_!.replace(/\/$/, "")}/pipeline`, {
+// ---------- Redis через REST (Upstash) ----------
+async function rest<T>(cmds: Cmd[]): Promise<T[]> {
+  const res = await fetch(`${REST_URL!.replace(/\/$/, "")}/pipeline`, {
     method: "POST",
-    headers: { Authorization: `Bearer ${TOKEN}`, "Content-Type": "application/json" },
+    headers: { Authorization: `Bearer ${REST_TOKEN}`, "Content-Type": "application/json" },
     body: JSON.stringify(cmds.map((c) => c.map(String))),
     cache: "no-store",
     signal: AbortSignal.timeout(5000),
@@ -33,9 +43,36 @@ async function redis<T>(cmds: Cmd[]): Promise<T[]> {
   });
 }
 
+// ---------- Redis напрямую (REDIS_URL), одно соединение на процесс ----------
+type Tcp = ReturnType<typeof createClient>;
+const g = globalThis as unknown as { __kv?: Map<string, Entry>; __redis?: Promise<Tcp> };
+
+function tcp(): Promise<Tcp> {
+  if (!g.__redis) {
+    const client = createClient({
+      url: TCP_URL,
+      socket: { connectTimeout: 5000, reconnectStrategy: (n) => Math.min(n * 200, 2000) },
+    });
+    client.on("error", (e) => console.error("[redis]", (e as Error).message));
+    g.__redis = client.connect().then(() => client as Tcp);
+    g.__redis.catch(() => {
+      g.__redis = undefined; // следующая попытка подключится заново
+    });
+  }
+  return g.__redis;
+}
+
+/** Выполнить команды (в REST — одним запросом, в TCP — транзакцией MULTI). */
+async function exec<T>(cmds: Cmd[]): Promise<T[]> {
+  if (backend() === "redis-rest") return rest<T>(cmds);
+  const c = await tcp();
+  const m = c.multi();
+  for (const cmd of cmds) m.addCommand(cmd.map(String));
+  return (await m.exec()) as unknown as T[];
+}
+
 // ---------- память (локально) ----------
 type Entry = { v: string | Map<string, string>; exp: number };
-const g = globalThis as unknown as { __kv?: Map<string, Entry> };
 const mem = (g.__kv ??= new Map<string, Entry>());
 
 function live(key: string): Entry | undefined {
@@ -54,12 +91,23 @@ function hash(key: string, ttl: number): Map<string, string> {
   return m;
 }
 
+/** HGETALL: REST отдаёт плоский массив, TCP — объект. */
+function toRecord<T>(raw: unknown): Record<string, T> {
+  const out: Record<string, T> = {};
+  if (Array.isArray(raw)) {
+    for (let i = 0; i + 1 < raw.length; i += 2) out[String(raw[i])] = JSON.parse(String(raw[i + 1])) as T;
+  } else if (raw && typeof raw === "object") {
+    for (const [k, v] of Object.entries(raw as Record<string, string>)) out[k] = JSON.parse(v) as T;
+  }
+  return out;
+}
+
 // ---------- публичный API (значения — JSON) ----------
 export const kv = {
   async get<T>(key: string): Promise<T | null> {
-    if (kvBackend() === "redis") {
-      const [r] = await redis<string | null>([["GET", key]]);
-      return r ? (JSON.parse(r) as T) : null;
+    if (usesRedis()) {
+      const [r] = await exec<string | null>([["GET", key]]);
+      return r ? (JSON.parse(String(r)) as T) : null;
     }
     const e = live(key);
     return e && typeof e.v === "string" ? (JSON.parse(e.v) as T) : null;
@@ -67,8 +115,8 @@ export const kv = {
 
   async set(key: string, value: unknown, ttlSec: number): Promise<void> {
     const s = JSON.stringify(value);
-    if (kvBackend() === "redis") {
-      await redis([["SET", key, s, "EX", ttlSec]]);
+    if (usesRedis()) {
+      await exec([["SET", key, s, "EX", ttlSec]]);
       return;
     }
     mem.set(key, { v: s, exp: Date.now() + ttlSec * 1000 });
@@ -76,8 +124,8 @@ export const kv = {
 
   async del(...keys: string[]): Promise<void> {
     if (!keys.length) return;
-    if (kvBackend() === "redis") {
-      await redis([["DEL", ...keys]]);
+    if (usesRedis()) {
+      await exec([["DEL", ...keys]]);
       return;
     }
     keys.forEach((k) => mem.delete(k));
@@ -86,8 +134,8 @@ export const kv = {
   /** Записать поле хеша (перезаписывает). */
   async hset(key: string, field: string, value: unknown, ttlSec: number): Promise<void> {
     const s = JSON.stringify(value);
-    if (kvBackend() === "redis") {
-      await redis([
+    if (usesRedis()) {
+      await exec([
         ["HSET", key, field, s],
         ["EXPIRE", key, ttlSec],
       ]);
@@ -99,12 +147,12 @@ export const kv = {
   /** Записать поле, только если его ещё нет. true — записано. Атомарно. */
   async hsetnx(key: string, field: string, value: unknown, ttlSec: number): Promise<boolean> {
     const s = JSON.stringify(value);
-    if (kvBackend() === "redis") {
-      const [ok] = await redis<number>([
+    if (usesRedis()) {
+      const [ok] = await exec<number | boolean>([
         ["HSETNX", key, field, s],
         ["EXPIRE", key, ttlSec],
       ]);
-      return ok === 1;
+      return ok === 1 || ok === true;
     }
     const h = hash(key, ttlSec);
     if (h.has(field)) return false;
@@ -113,9 +161,9 @@ export const kv = {
   },
 
   async hget<T>(key: string, field: string): Promise<T | null> {
-    if (kvBackend() === "redis") {
-      const [r] = await redis<string | null>([["HGET", key, field]]);
-      return r ? (JSON.parse(r) as T) : null;
+    if (usesRedis()) {
+      const [r] = await exec<string | null>([["HGET", key, field]]);
+      return r ? (JSON.parse(String(r)) as T) : null;
     }
     const e = live(key);
     const v = e && e.v instanceof Map ? e.v.get(field) : undefined;
@@ -123,11 +171,9 @@ export const kv = {
   },
 
   async hgetall<T>(key: string): Promise<Record<string, T>> {
-    if (kvBackend() === "redis") {
-      const [arr] = await redis<string[]>([["HGETALL", key]]);
-      const out: Record<string, T> = {};
-      for (let i = 0; i + 1 < (arr ?? []).length; i += 2) out[arr[i]] = JSON.parse(arr[i + 1]) as T;
-      return out;
+    if (usesRedis()) {
+      const [raw] = await exec<unknown>([["HGETALL", key]]);
+      return toRecord<T>(raw);
     }
     const e = live(key);
     if (!e || !(e.v instanceof Map)) return {};
@@ -135,8 +181,8 @@ export const kv = {
   },
 
   async hdel(key: string, field: string): Promise<void> {
-    if (kvBackend() === "redis") {
-      await redis([["HDEL", key, field]]);
+    if (usesRedis()) {
+      await exec([["HDEL", key, field]]);
       return;
     }
     const e = live(key);

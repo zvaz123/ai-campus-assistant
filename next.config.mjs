@@ -10,7 +10,7 @@ const nextConfig = {
   // standalone-сборка для Docker / собственного сервера университета
   output: process.env.NEXT_OUTPUT === "standalone" ? "standalone" : undefined,
   // pg и bcryptjs выполняются только на сервере (Node.js runtime)
-  serverExternalPackages: ["pg"],
+  serverExternalPackages: ["pg", "redis"],
   // База знаний (регламенты .md) читается с диска — включаем её в серверный бандл
   outputFileTracingIncludes: {
     "/api/chat": ["./knowledge/**/*"],

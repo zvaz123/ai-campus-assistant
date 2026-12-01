@@ -6,7 +6,7 @@
 import bcrypt from "bcryptjs";
 import { config } from "@/lib/config";
 import { BELLS } from "@/lib/bells";
-import { kv, kvBackend } from "@/lib/kv";
+import { kv, kvShared } from "@/lib/kv";
 import { addDays, campusNow, weekdayOf, weekParity } from "./time";
 import { buildAttendanceSummary, letterFromScore, semesterSummary } from "./attendance-math";
 import type {
@@ -244,7 +244,7 @@ const LOG_KEY = "demo:attendance";
 const LOG_TTL = 30 * 86_400;
 
 async function loadLog() {
-  if (kvBackend() !== "redis") return; // локально всё и так в памяти одного процесса
+  if (!kvShared()) return; // локально всё и так в памяти одного процесса
   try {
     const all = await kv.hgetall<AttendanceRecord>(LOG_KEY);
     attendanceLog.clear();
@@ -516,7 +516,7 @@ export class DemoProvider implements UniversityProvider {
     for (const e of entries) {
       const key = `${e.studentId}|${e.courseName}|${e.date}`;
       attendanceLog.set(key, e);
-      if (kvBackend() === "redis") await kv.hset(LOG_KEY, key, e, LOG_TTL);
+      if (kvShared()) await kv.hset(LOG_KEY, key, e, LOG_TTL);
     }
   }
 
