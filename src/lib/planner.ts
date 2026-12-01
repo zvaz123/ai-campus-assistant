@@ -53,7 +53,7 @@ async function aiTopics(courses: { course: string; n: number }[], locale: Locale
   const lang = { ru: "Russian", kk: "Kazakh", en: "English" }[locale];
   try {
     const { text } = await generate({
-      system: `You plan exam preparation for a university student in Kazakhstan. For each course give exactly the requested number of short study-session topics (3–7 words each), from fundamentals to practice, the last one is a mock exam. Reply in ${lang}. Typical first/second-year syllabus.`,
+      system: `You plan exam preparation for a university student in Kazakhstan. For each course give exactly the requested number of short study-session topics (3–7 words each), from fundamentals to practice, the last one is a mock exam. Keep the courses in the same order and copy each "course" value exactly as given. Reply in ${lang}. Typical first/second-year syllabus.`,
       contents: [{ role: "user", parts: [{ text: JSON.stringify(courses) }] }],
       temperature: 0.4,
       maxOutputTokens: 1500,
@@ -66,7 +66,16 @@ async function aiTopics(courses: { course: string; n: number }[], locale: Locale
     });
     const arr = parseJson<{ course: string; topics: string[] }[]>(text);
     if (!Array.isArray(arr)) return null;
-    return new Map(arr.filter((x) => x && Array.isArray(x.topics)).map((x) => [x.course, x.topics.map((t) => String(t).slice(0, 80))]));
+    const items = arr.filter((x) => x && Array.isArray(x.topics));
+    // модель может перевести или переписать название курса (особенно в kk/en) —
+    // сначала ищем по точному названию, иначе берём ответ по тому же порядку
+    const map = new Map<string, string[]>();
+    courses.forEach((c, i) => {
+      const hit = items.find((x) => x.course === c.course) ?? (items.length === courses.length ? items[i] : undefined);
+      const topics = hit?.topics.map((t) => String(t).trim().slice(0, 80)).filter(Boolean);
+      if (topics?.length) map.set(c.course, topics);
+    });
+    return map.size ? map : null;
   } catch {
     return null;
   }

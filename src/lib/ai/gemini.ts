@@ -210,15 +210,29 @@ export async function generateStream(opts: GenerateOptions, onDelta: (text: stri
 
 /** Безопасный разбор JSON-ответа модели. */
 export function parseJson<T>(text: string): T | null {
-  try {
-    return JSON.parse(text) as T;
-  } catch {
-    const m = text.match(/\{[\s\S]*\}/);
-    if (!m) return null;
+  const tryParse = (s: string): T | null => {
     try {
-      return JSON.parse(m[0]) as T;
+      return JSON.parse(s) as T;
     } catch {
       return null;
     }
+  };
+  const direct = tryParse(text);
+  if (direct !== null) return direct;
+  // резервные модели иногда оборачивают JSON в ```json … ``` или добавляют текст вокруг
+  const unfenced = text.replace(/^[\s\S]*?```(?:json)?\s*/i, "").replace(/\s*```[\s\S]*$/, "");
+  const fenced = unfenced !== text ? tryParse(unfenced) : null;
+  if (fenced !== null) return fenced;
+  // вырезаем самый внешний объект или массив (что начинается раньше)
+  const src = unfenced;
+  const o = src.indexOf("{");
+  const a = src.indexOf("[");
+  const candidates: [number, string][] = [];
+  if (o >= 0) candidates.push([o, src.slice(o, src.lastIndexOf("}") + 1)]);
+  if (a >= 0) candidates.push([a, src.slice(a, src.lastIndexOf("]") + 1)]);
+  for (const [, s] of candidates.sort((x, y) => x[0] - y[0])) {
+    const v = s ? tryParse(s) : null;
+    if (v !== null) return v;
   }
+  return null;
 }
