@@ -2,7 +2,7 @@ import { NextResponse } from "next/server";
 import { z } from "zod";
 import { getSession } from "@/lib/auth/server";
 import { rateLimit } from "@/lib/auth/rate-limit";
-import { answer, control, getPoll, hostView, join, playerView } from "@/lib/poll/store";
+import { answer, control, getPoll, hostView, join, leave, playerView } from "@/lib/poll/store";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -26,10 +26,11 @@ export async function GET(req: Request, ctx: { params: Promise<{ code: string }>
 const Op = z.discriminatedUnion("op", [
   z.object({ op: z.literal("join"), name: z.string().trim().min(1).max(30), device: z.string().min(8).max(64) }),
   z.object({ op: z.literal("answer"), pid: z.string().min(4).max(40), option: z.number().int().min(0).max(3) }),
+  z.object({ op: z.literal("leave"), pid: z.string().min(4).max(40), question: z.number().int().min(0).max(29) }),
   z.object({ op: z.enum(["next", "reveal", "finish"]) }),
 ]);
 
-/** POST — участник: join / answer (без входа в аккаунт); преподаватель: next / reveal / finish. */
+/** POST — участник: join / answer / leave (без входа в аккаунт); преподаватель: next / reveal / finish. */
 export async function POST(req: Request, ctx: { params: Promise<{ code: string }> }) {
   const { code } = await ctx.params;
   const p = await getPoll(code);
@@ -47,6 +48,10 @@ export async function POST(req: Request, ctx: { params: Promise<{ code: string }
   if (body.op === "answer") {
     const r = await answer(p, body.pid, body.option);
     return NextResponse.json({ result: r, ...(await playerView(p, body.pid)) }, { status: r === "ok" || r === "already" ? 200 : 409, ...noStore });
+  }
+  if (body.op === "leave") {
+    await leave(p, body.pid, body.question);
+    return NextResponse.json({ ok: true }, noStore);
   }
 
   const s = await getSession();

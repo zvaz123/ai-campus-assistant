@@ -7,3 +7,7 @@ export const OPTION_STYLE = [
 ] as const;
 
 export const LETTERS = ["A", "B", "C", "D"] as const;
+
+/** Секунд на вопрос: стандарт и варианты выбора в редакторе. */
+export const DEFAULT_TIME = 10;
+export const TIME_CHOICES = [5, 10, 15, 20, 30, 45, 60, 90, 120] as const;

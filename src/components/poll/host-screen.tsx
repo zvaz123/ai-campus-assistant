@@ -1,14 +1,15 @@
 "use client";
 
 import { AnimatePresence, motion } from "framer-motion";
-import { ArrowLeft, ArrowRight, Check, Eye, Flag, LoaderCircle, Maximize2, Plus, Presentation, Trash2, Trophy, Users } from "lucide-react";
+import { ArrowLeft, ArrowRight, Check, Eye, EyeOff, Flag, LoaderCircle, Maximize2, Plus, Presentation, ShieldAlert, Timer, Trash2, Trophy, Users } from "lucide-react";
 import Link from "next/link";
 import QRCode from "qrcode";
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { Brand } from "@/components/brand";
 import { ThemeToggle } from "@/components/theme-toggle";
 import { useI18n } from "@/lib/i18n/provider";
-import { LETTERS, OPTION_STYLE } from "./options";
+import { Countdown, useDeadline } from "./countdown";
+import { DEFAULT_TIME, LETTERS, OPTION_STYLE, TIME_CHOICES } from "./options";
 
 export const IMPORT_KEY = "campus_live_import";
 
@@ -16,6 +17,7 @@ interface DraftQ {
   question: string;
   options: string[];
   answer: number | null;
+  time: number;
 }
 
 interface HostView {
@@ -25,15 +27,19 @@ interface HostView {
   total: number;
   revealed: boolean;
   finished: boolean;
+  strict: boolean;
+  graded: boolean;
   participants: string[];
-  question: { question: string; options: string[]; answer: number | null } | null;
+  question: { question: string; options: string[]; answer: number | null; time: number } | null;
+  remainingMs: number;
   counts: number[];
   answered: number;
-  leaderboard: { name: string; score: number }[];
+  leaderboard: { name: string; score: number; gain: number; correct: number; leaves: number }[];
+  leavers: { name: string; n: number }[];
   summary: { question: string; answered: number; correct: number | null }[];
 }
 
-const emptyQ = (): DraftQ => ({ question: "", options: ["", "", "", ""], answer: 0 });
+const emptyQ = (time = DEFAULT_TIME): DraftQ => ({ question: "", options: ["", "", "", ""], answer: 0, time });
 
 function Qr({ value, size = 220 }: { value: string; size?: number }) {
   const [svg, setSvg] = useState("");
@@ -45,11 +51,13 @@ function Qr({ value, size = 220 }: { value: string; size?: number }) {
   return <div style={{ width: size, height: size }} className="[&>svg]:h-full [&>svg]:w-full" dangerouslySetInnerHTML={{ __html: svg }} />;
 }
 
-function Editor({ onStart, busy }: { onStart: (title: string, qs: DraftQ[]) => void; busy: boolean }) {
+function Editor({ onStart, busy }: { onStart: (title: string, qs: DraftQ[], strict: boolean) => void; busy: boolean }) {
   const { t } = useI18n();
   const [title, setTitle] = useState("");
   const [qs, setQs] = useState<DraftQ[]>([emptyQ()]);
   const [imported, setImported] = useState(false);
+  const [strict, setStrict] = useState(true);
+  const { fmt } = useI18n();
 
   // вопросы из ИИ-генератора тестов
   useEffect(() => {
@@ -60,7 +68,7 @@ function Editor({ onStart, busy }: { onStart: (title: string, qs: DraftQ[]) => v
       const d = JSON.parse(raw) as { title?: string; questions: { question: string; options: string[]; answer: number }[] };
       if (Array.isArray(d.questions) && d.questions.length) {
         setTitle(d.title ?? "");
-        setQs(d.questions.slice(0, 30).map((q) => ({ question: q.question, options: [...q.options, "", "", "", ""].slice(0, 4), answer: q.answer })));
+        setQs(d.questions.slice(0, 30).map((q) => ({ question: q.question, options: [...q.options, "", "", "", ""].slice(0, 4), answer: q.answer, time: DEFAULT_TIME })));
         setImported(true);
       }
     } catch {
@@ -136,12 +144,48 @@ function Editor({ onStart, busy }: { onStart: (title: string, qs: DraftQ[]) => v
                 </label>
               ))}
             </div>
+            <div className="mt-3 flex flex-wrap items-center gap-1.5">
+              <Timer className="h-4 w-4 text-slate-400" />
+              <span className="mr-1 text-[13px] font-medium text-slate-500">{t.live.timeLabel}:</span>
+              {TIME_CHOICES.map((sec) => (
+                <button
+                  key={sec}
+                  type="button"
+                  onClick={() => set(i, { time: sec })}
+                  aria-pressed={q.time === sec}
+                  className={`h-8 rounded-lg px-2.5 text-[13px] font-semibold tabular-nums transition ${
+                    q.time === sec ? "bg-indigo-600 text-white shadow-sm" : "bg-slate-100 text-slate-600 hover:bg-slate-200 dark:bg-white/5 dark:text-slate-300 dark:hover:bg-white/10"
+                  }`}
+                >
+                  {fmt(t.live.sec, { n: sec })}
+                </button>
+              ))}
+              {qs.length > 1 ? (
+                <button
+                  type="button"
+                  onClick={() => setQs((l) => l.map((x) => ({ ...x, time: q.time })))}
+                  className="ml-1 h-8 rounded-lg px-2 text-[13px] font-medium text-indigo-600 hover:bg-indigo-50 dark:text-indigo-300 dark:hover:bg-indigo-500/10"
+                >
+                  {t.live.applyAll}
+                </button>
+              ) : null}
+            </div>
           </li>
         ))}
       </ol>
 
+      <label className="mt-4 flex cursor-pointer items-start gap-3 rounded-2xl border border-slate-200/80 bg-white/75 p-4 dark:border-white/10 dark:bg-slate-900/55">
+        <input type="checkbox" checked={strict} onChange={(e) => setStrict(e.target.checked)} className="mt-1 h-4 w-4 accent-indigo-600" />
+        <span>
+          <span className="flex items-center gap-1.5 font-semibold">
+            <ShieldAlert className="h-4 w-4 text-indigo-500" /> {t.live.strict}
+          </span>
+          <span className="mt-0.5 block text-[13px] leading-snug text-slate-500 dark:text-slate-400">{t.live.strictHint}</span>
+        </span>
+      </label>
+
       <div className="mt-4 flex flex-wrap gap-2">
-        <button type="button" onClick={() => setQs((l) => [...l, emptyQ()])} className="inline-flex h-11 items-center gap-2 rounded-xl border border-slate-200 px-4 text-sm font-semibold hover:bg-slate-50 dark:border-white/10 dark:hover:bg-white/5">
+        <button type="button" onClick={() => setQs((l) => [...l, emptyQ(l[l.length - 1]?.time ?? DEFAULT_TIME)])} className="inline-flex h-11 items-center gap-2 rounded-xl border border-slate-200 px-4 text-sm font-semibold hover:bg-slate-50 dark:border-white/10 dark:hover:bg-white/5">
           <Plus className="h-4 w-4" /> {t.live.addQuestion}
         </button>
         <Link href="/quiz-gen" className="inline-flex h-11 items-center gap-2 rounded-xl border border-violet-200 px-4 text-sm font-semibold text-violet-700 hover:bg-violet-50 dark:border-violet-400/30 dark:text-violet-300 dark:hover:bg-violet-500/10">
@@ -155,8 +199,9 @@ function Editor({ onStart, busy }: { onStart: (title: string, qs: DraftQ[]) => v
               title,
               valid.map((q) => {
                 const opts = q.options.map((o) => o.trim()).filter(Boolean);
-                return { question: q.question.trim(), options: opts, answer: q.answer !== null && q.answer < opts.length && q.options[q.answer]?.trim() ? q.answer : null };
+                return { question: q.question.trim(), options: opts, answer: q.answer !== null && q.answer < opts.length && q.options[q.answer]?.trim() ? q.answer : null, time: q.time };
               }),
+              strict,
             )
           }
           className="ml-auto inline-flex h-11 items-center gap-2 rounded-xl bg-gradient-to-r from-indigo-500 to-indigo-700 px-5 text-sm font-semibold text-white shadow-md shadow-indigo-600/30 disabled:opacity-50"
@@ -168,11 +213,66 @@ function Editor({ onStart, busy }: { onStart: (title: string, qs: DraftQ[]) => v
   );
 }
 
-function Live({ v, onOp, busy }: { v: HostView; onOp: (op: "next" | "reveal" | "finish") => void; busy: boolean }) {
+function Board({ v, title }: { v: HostView; title: string }) {
+  const { fmt, t } = useI18n();
+  return (
+    <ol className="space-y-2">
+      <AnimatePresence initial>
+        {v.leaderboard.map((l, i) => (
+          <motion.li
+            key={l.name + i}
+            layout
+            initial={{ opacity: 0, x: -24 }}
+            animate={{ opacity: 1, x: 0 }}
+            transition={{ delay: 0.08 * i }}
+            className={`flex items-center gap-4 rounded-2xl p-4 text-lg font-semibold shadow-sm ${
+              i === 0 ? "bg-gradient-to-r from-amber-300 to-amber-500 text-white" : "bg-white/80 dark:bg-slate-900/60"
+            }`}
+          >
+            <span className="w-8 text-center text-2xl">{["🥇", "🥈", "🥉"][i] ?? i + 1}</span>
+            <span className="min-w-0 flex-1 truncate">
+              {l.name}
+              {v.strict && l.leaves ? (
+                <span title={t.live.leavers} className="ml-2 inline-flex items-center gap-0.5 rounded-full bg-rose-100 px-2 py-0.5 align-middle text-xs font-bold text-rose-700 dark:bg-rose-500/20 dark:text-rose-200">
+                  <EyeOff className="h-3 w-3" /> {l.leaves}
+                </span>
+              ) : null}
+            </span>
+            {!v.finished && l.gain ? <span className={`text-base tabular-nums ${i === 0 ? "text-white/90" : "text-emerald-600 dark:text-emerald-300"}`}>{fmt(t.live.gain, { n: l.gain })}</span> : null}
+            <span className="w-24 text-right tabular-nums">{l.score}</span>
+          </motion.li>
+        ))}
+      </AnimatePresence>
+      {!v.leaderboard.length ? <li className="text-slate-500">{title}</li> : null}
+    </ol>
+  );
+}
+
+function Leavers({ v }: { v: HostView }) {
+  const { t } = useI18n();
+  if (!v.strict || !v.leavers.length) return null;
+  return (
+    <div className="mt-6 rounded-2xl border border-rose-200 bg-rose-50/80 p-3 dark:border-rose-400/30 dark:bg-rose-500/10">
+      <p className="flex items-center gap-1.5 text-sm font-semibold text-rose-700 dark:text-rose-200">
+        <EyeOff className="h-4 w-4" /> {t.live.leavers}: {v.leavers.length}
+      </p>
+      <div className="mt-2 flex flex-wrap gap-1.5">
+        {v.leavers.map((l, i) => (
+          <span key={l.name + i} className="rounded-full bg-white px-2.5 py-0.5 text-sm font-medium text-rose-800 dark:bg-rose-500/20 dark:text-rose-100">
+            {l.name} ×{l.n}
+          </span>
+        ))}
+      </div>
+    </div>
+  );
+}
+
+function Live({ v, onOp, busy, boardFor, onBoard }: { v: HostView; onOp: (op: "next" | "reveal" | "finish") => void; busy: boolean; boardFor: number | null; onBoard: () => void }) {
   const { t, fmt } = useI18n();
   const joinUrl = typeof window !== "undefined" ? `${window.location.origin}/poll/${v.code}` : "";
   const host = typeof window !== "undefined" ? window.location.host : "";
   const max = Math.max(1, ...v.counts);
+  const left = useDeadline(v.current >= 0 && !v.revealed && !v.finished ? v.current : null, v.remainingMs);
 
   if (v.finished) {
     return (
@@ -181,21 +281,9 @@ function Live({ v, onOp, busy }: { v: HostView; onOp: (op: "next" | "reveal" | "
           <Trophy className="h-8 w-8 text-amber-500" /> {t.live.results}
         </h1>
         {v.leaderboard.length ? (
-          <ol className="mt-6 space-y-2">
-            {v.leaderboard.map((l, i) => (
-              <motion.li
-                key={l.name + i}
-                initial={{ opacity: 0, x: -20 }}
-                animate={{ opacity: 1, x: 0 }}
-                transition={{ delay: 0.15 * (v.leaderboard.length - i) }}
-                className={`flex items-center gap-4 rounded-2xl p-4 text-lg font-semibold shadow-sm ${i === 0 ? "bg-gradient-to-r from-amber-300 to-amber-500 text-white" : "bg-white/80 dark:bg-slate-900/60"}`}
-              >
-                <span className="w-8 text-center text-2xl">{["🥇", "🥈", "🥉"][i] ?? i + 1}</span>
-                <span className="flex-1 truncate">{l.name}</span>
-                <span className="tabular-nums">{fmt(t.live.points, { n: l.score })}</span>
-              </motion.li>
-            ))}
-          </ol>
+          <div className="mt-6">
+            <Board v={v} title="" />
+          </div>
         ) : null}
         <ul className="mt-6 space-y-2">
           {v.summary.map((s, i) => (
@@ -208,6 +296,7 @@ function Live({ v, onOp, busy }: { v: HostView; onOp: (op: "next" | "reveal" | "
             </li>
           ))}
         </ul>
+        <Leavers v={v} />
         <button type="button" onClick={() => location.reload()} className="mt-6 inline-flex h-11 items-center gap-2 rounded-xl bg-gradient-to-r from-indigo-500 to-indigo-700 px-5 text-sm font-semibold text-white">
           <Plus className="h-4 w-4" /> {t.live.newPoll}
         </button>
@@ -239,6 +328,11 @@ function Live({ v, onOp, busy }: { v: HostView; onOp: (op: "next" | "reveal" | "
               ))}
             </AnimatePresence>
           </div>
+          {v.strict ? (
+            <p className="mt-4 flex items-center gap-1.5 text-sm font-medium text-slate-500">
+              <ShieldAlert className="h-4 w-4 text-indigo-500" /> {t.live.strict}
+            </p>
+          ) : null}
           <button
             type="button"
             disabled={busy}
@@ -252,7 +346,32 @@ function Live({ v, onOp, busy }: { v: HostView; onOp: (op: "next" | "reveal" | "
     );
   }
 
+  const last = v.current + 1 >= v.total;
+  const nextBtn = (
+    <button type="button" disabled={busy} onClick={() => onOp("next")} className="inline-flex h-12 items-center gap-2 rounded-xl bg-gradient-to-r from-indigo-500 to-indigo-700 px-5 font-semibold text-white shadow-md disabled:opacity-60">
+      {last ? <Flag className="h-5 w-5" /> : <ArrowRight className="h-5 w-5" />}
+      {last ? t.live.finish : t.live.next}
+    </button>
+  );
+
+  // рейтинг после вопроса
+  if (boardFor === v.current && v.revealed) {
+    return (
+      <motion.div key={`board-${v.current}`} initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} className="mx-auto w-full max-w-3xl">
+        <h1 className="flex items-center gap-3 text-3xl font-bold">
+          <Trophy className="h-8 w-8 text-amber-500" /> {fmt(t.live.leaderboard, { n: v.current + 1 })}
+        </h1>
+        <div className="mt-6">
+          <Board v={v} title="" />
+        </div>
+        <Leavers v={v} />
+        <div className="mt-6 flex justify-end">{nextBtn}</div>
+      </motion.div>
+    );
+  }
+
   const q = v.question!;
+  const timeUp = !v.revealed && left <= 0;
   return (
     <div className="mx-auto w-full max-w-5xl">
       <div className="flex items-start justify-between gap-6">
@@ -262,9 +381,12 @@ function Live({ v, onOp, busy }: { v: HostView; onOp: (op: "next" | "reveal" | "
             {q.question}
           </motion.h1>
         </div>
-        <div className="hidden shrink-0 flex-col items-center rounded-2xl bg-white p-2 shadow-lg ring-1 ring-slate-200 sm:flex">
-          <Qr value={joinUrl} size={96} />
-          <span className="mt-1 font-mono text-sm font-bold text-slate-800">{v.code}</span>
+        <div className="flex shrink-0 items-start gap-4">
+          {!v.revealed ? <Countdown leftMs={left} totalSec={q.time} size={96} /> : null}
+          <div className="hidden flex-col items-center rounded-2xl bg-white p-2 shadow-lg ring-1 ring-slate-200 sm:flex">
+            <Qr value={joinUrl} size={96} />
+            <span className="mt-1 font-mono text-sm font-bold text-slate-800">{v.code}</span>
+          </div>
         </div>
       </div>
 
@@ -292,17 +414,24 @@ function Live({ v, onOp, busy }: { v: HostView; onOp: (op: "next" | "reveal" | "
       </div>
 
       <div className="mt-6 flex flex-wrap items-center gap-3">
-        <span className="mr-auto text-lg font-semibold text-slate-600 dark:text-slate-300">{fmt(t.live.answered, { n: v.answered, total: v.participants.length })}</span>
+        <span className="mr-auto text-lg font-semibold text-slate-600 dark:text-slate-300">
+          {timeUp ? <span className="text-rose-600 dark:text-rose-300">{t.live.timeUp} · </span> : null}
+          {fmt(t.live.answered, { n: v.answered, total: v.participants.length })}
+        </span>
         {!v.revealed && q.answer !== null ? (
           <button type="button" disabled={busy} onClick={() => onOp("reveal")} className="inline-flex h-12 items-center gap-2 rounded-xl bg-emerald-500 px-5 font-semibold text-white shadow-md disabled:opacity-60">
             <Eye className="h-5 w-5" /> {t.live.reveal}
           </button>
         ) : null}
-        <button type="button" disabled={busy} onClick={() => onOp("next")} className="inline-flex h-12 items-center gap-2 rounded-xl bg-gradient-to-r from-indigo-500 to-indigo-700 px-5 font-semibold text-white shadow-md disabled:opacity-60">
-          {v.current + 1 >= v.total ? <Flag className="h-5 w-5" /> : <ArrowRight className="h-5 w-5" />}
-          {v.current + 1 >= v.total ? t.live.finish : t.live.next}
-        </button>
+        {v.revealed && v.graded ? (
+          <button type="button" disabled={busy} onClick={onBoard} className="inline-flex h-12 items-center gap-2 rounded-xl bg-amber-500 px-5 font-semibold text-white shadow-md disabled:opacity-60">
+            <Trophy className="h-5 w-5" /> {t.live.showBoard}
+          </button>
+        ) : (
+          nextBtn
+        )}
       </div>
+      <Leavers v={v} />
     </div>
   );
 }
@@ -312,12 +441,14 @@ export function LiveHost() {
   const [view, setView] = useState<HostView | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState(false);
+  const [boardFor, setBoardFor] = useState<number | null>(null);
+  const autoRevealed = useRef(-1);
 
-  async function start(title: string, questions: DraftQ[]) {
+  async function start(title: string, questions: DraftQ[], strict: boolean) {
     setBusy(true);
     setError(false);
     try {
-      const res = await fetch("/api/poll", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ title, questions }) });
+      const res = await fetch("/api/poll", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ title, questions, strict }) });
       if (!res.ok) throw new Error();
       setView(await res.json());
     } catch {
@@ -352,9 +483,20 @@ export function LiveHost() {
       } catch {
         /* следующий опрос */
       }
-    }, 1200);
+    }, 1000);
     return () => clearInterval(id);
   }, [code]);
+
+  // время вышло или ответили все — показываем правильный ответ автоматически
+  const open = view && view.current >= 0 && !view.revealed && !view.finished ? view : null;
+  const everyone = open ? open.participants.length > 0 && open.answered >= open.participants.length : false;
+  useEffect(() => {
+    if (!open || busy || autoRevealed.current === open.current) return;
+    // сервер присылает остаток времени каждую секунду — по нему и закрываем вопрос
+    if (open.remainingMs > 0 && !everyone) return;
+    autoRevealed.current = open.current;
+    op("reveal");
+  }, [open, busy, everyone, op]);
 
   return (
     <div className="relative isolate flex min-h-dvh flex-col overflow-hidden bg-white text-slate-900 dark:bg-[#060b18] dark:text-slate-100">
@@ -379,7 +521,7 @@ export function LiveHost() {
       </header>
       <main className="flex flex-1 items-start justify-center px-4 py-8 sm:px-8 lg:items-center">
         {error ? <p className="text-red-600">{t.live.error}</p> : null}
-        {view ? <Live v={view} onOp={op} busy={busy} /> : <Editor onStart={start} busy={busy} />}
+        {view ? <Live v={view} onOp={op} busy={busy} boardFor={boardFor} onBoard={() => setBoardFor(view.current)} /> : <Editor onStart={start} busy={busy} />}
       </main>
     </div>
   );

@@ -1,10 +1,11 @@
 "use client";
 
 import { AnimatePresence, motion } from "framer-motion";
-import { Check, LoaderCircle, PartyPopper, X } from "lucide-react";
-import { useCallback, useEffect, useState } from "react";
+import { Check, EyeOff, LoaderCircle, PartyPopper, ShieldAlert, Trophy, X } from "lucide-react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { BrandMark } from "@/components/brand";
 import { useI18n } from "@/lib/i18n/provider";
+import { Countdown, useDeadline } from "./countdown";
 import { OPTION_STYLE } from "./options";
 
 const DEVICE_KEY = "campus_device_id";
@@ -17,11 +18,18 @@ interface PlayerView {
   total: number;
   revealed: boolean;
   finished: boolean;
+  strict: boolean;
   joined: boolean;
   name: string | null;
-  question: { question: string; options: string[]; answer: number | null } | null;
+  question: { question: string; options: string[]; answer: number | null; time: number } | null;
+  remainingMs: number;
   myAnswer: number | null;
+  /** ушёл со страницы во время вопроса — ответить нельзя */
+  locked: boolean;
   score: number;
+  gain: number;
+  rank: number | null;
+  players: number;
   graded: number;
 }
 
@@ -68,14 +76,54 @@ export function PollPlayer({ code }: { code: string }) {
 
   useEffect(() => {
     load();
-    const id = setInterval(load, 1200);
+    const id = setInterval(load, 1000);
     return () => clearInterval(id);
   }, [load]);
+
+  const open = Boolean(view && view.joined && view.current >= 0 && !view.revealed && !view.finished);
+  const left = useDeadline(open && view ? view.current : null, view?.remainingMs ?? 0);
+  const [lastScore, setLastScore] = useState<number | null>(null);
+  useEffect(() => {
+    if (view && view.rank !== null) setLastScore(view.score);
+  }, [view]);
+
+  // уход со страницы во время вопроса (свернул браузер, переключил вкладку или приложение)
+  const watch = useRef<{ open: boolean; q: number; pid: string | null }>({ open: false, q: -1, pid: null });
+  watch.current = { open: open && left > 0, q: view?.current ?? -1, pid };
+  useEffect(() => {
+    const report = () => {
+      const w = watch.current;
+      if (!w.open || !w.pid) return;
+      const body = JSON.stringify({ op: "leave", pid: w.pid, question: w.q });
+      // sendBeacon доходит, даже если вкладку закрывают или сворачивают
+      if (!navigator.sendBeacon?.(`/api/poll/${code}`, new Blob([body], { type: "text/plain" }))) {
+        fetch(`/api/poll/${code}`, { method: "POST", headers: { "Content-Type": "application/json" }, body, keepalive: true }).catch(() => {});
+      }
+    };
+    const onVis = () => {
+      if (document.visibilityState === "hidden") report();
+    };
+    const onUnload = (e: BeforeUnloadEvent) => {
+      if (!watch.current.open) return;
+      e.preventDefault();
+      e.returnValue = "";
+    };
+    document.addEventListener("visibilitychange", onVis);
+    window.addEventListener("pagehide", report);
+    window.addEventListener("beforeunload", onUnload);
+    return () => {
+      document.removeEventListener("visibilitychange", onVis);
+      window.removeEventListener("pagehide", report);
+      window.removeEventListener("beforeunload", onUnload);
+    };
+  }, [code]);
 
   async function join() {
     const n = name.trim().slice(0, 30);
     if (!n) return;
     setBusy(true);
+    // полноэкранный режим (Android) — меньше соблазна переключиться; iPhone его не поддерживает
+    if (view?.strict) document.documentElement.requestFullscreen?.().catch(() => {});
     try {
       const res = await fetch(`/api/poll/${code}`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ op: "join", name: n, device: deviceId() }) });
       if (!res.ok) return;
@@ -117,7 +165,7 @@ export function PollPlayer({ code }: { code: string }) {
         {view?.joined ? (
           <span className="rounded-full bg-white/10 px-3 py-1 text-sm font-semibold">
             {view.name}
-            {view.graded ? ` · ${fmt(t.live.points, { n: view.score })}` : ""}
+            {view.graded && lastScore !== null ? ` · ${lastScore}` : ""}
           </span>
         ) : null}
       </div>
@@ -160,7 +208,14 @@ export function PollPlayer({ code }: { code: string }) {
       <motion.div initial={{ opacity: 0, scale: 0.9 }} animate={{ opacity: 1, scale: 1 }} className="text-center">
         <PartyPopper className="mx-auto h-16 w-16 text-amber-300" />
         <h1 className="mt-4 text-3xl font-bold">{t.live.thanks}</h1>
-        {view.graded ? <p className="mt-3 text-xl">{fmt(t.live.yourScore, { n: view.score, total: view.graded })}</p> : null}
+        {view.graded && view.rank !== null ? (
+          <>
+            <p className="mt-4 text-5xl font-bold tabular-nums">{view.score}</p>
+            <p className="mt-2 flex items-center justify-center gap-2 text-xl font-semibold text-amber-300">
+              <Trophy className="h-6 w-6" /> {fmt(t.live.place, { n: view.rank, total: view.players })}
+            </p>
+          </>
+        ) : null}
       </motion.div>,
     );
   }
@@ -173,18 +228,28 @@ export function PollPlayer({ code }: { code: string }) {
         </motion.div>
         <h1 className="mt-5 text-2xl font-bold">{t.live.youreIn}</h1>
         <p className="mt-2 text-white/70">{t.live.waitStart}</p>
+        {view.graded ? <p className="mt-6 text-sm text-white/70">⚡ {t.live.fast}</p> : null}
+        {view.strict ? (
+          <p className="mt-4 flex items-start gap-2 rounded-2xl bg-amber-400/15 p-3 text-left text-sm text-amber-100">
+            <ShieldAlert className="mt-0.5 h-5 w-5 shrink-0 text-amber-300" /> {t.live.strictWarn}
+          </p>
+        ) : null}
       </div>,
     );
   }
 
   const q = view.question;
   const answered = view.myAnswer !== null;
+  const closed = view.revealed || view.locked || left <= 0;
   const right = view.revealed && q.answer !== null && view.myAnswer === q.answer;
   const wrong = view.revealed && q.answer !== null && answered && view.myAnswer !== q.answer;
 
   return shell(
     <div>
-      <p className="text-center text-sm font-semibold text-white/60">{fmt(t.live.questionN, { n: view.current + 1, total: view.total })}</p>
+      <div className="flex items-center justify-between gap-3">
+        <p className="text-sm font-semibold text-white/60">{fmt(t.live.questionN, { n: view.current + 1, total: view.total })}</p>
+        {!view.revealed ? <Countdown leftMs={left} totalSec={q.time} size={52} className="text-white" /> : null}
+      </div>
       <h1 className="mt-2 text-center text-xl font-bold leading-snug">{q.question}</h1>
 
       <AnimatePresence mode="wait">
@@ -198,9 +263,22 @@ export function PollPlayer({ code }: { code: string }) {
             {right ? <Check className="h-14 w-14" strokeWidth={3} /> : wrong ? <X className="h-14 w-14" strokeWidth={3} /> : null}
             <p className="mt-2 text-2xl font-bold">{right ? t.live.correct : wrong ? t.live.wrong : t.live.noAnswer}</p>
             {!right ? <p className="mt-1 text-center text-white/90">{fmt(t.live.rightWas, { a: q.options[q.answer] })}</p> : null}
+            {right && view.gain ? <p className="mt-1 text-3xl font-bold tabular-nums">{fmt(t.live.gain, { n: view.gain })}</p> : null}
+            {view.rank !== null ? (
+              <p className="mt-3 flex items-center gap-2 rounded-full bg-black/20 px-4 py-1.5 font-semibold">
+                <Trophy className="h-4 w-4" /> {fmt(t.live.place, { n: view.rank, total: view.players })} · {view.score}
+              </p>
+            ) : null}
           </motion.div>
         ) : null}
       </AnimatePresence>
+
+      {view.locked && !view.revealed ? (
+        <p className="mt-5 flex items-start gap-2 rounded-2xl bg-rose-500/20 p-3 text-sm font-medium text-rose-100">
+          <EyeOff className="mt-0.5 h-5 w-5 shrink-0" /> {t.live.locked}
+        </p>
+      ) : null}
+      {!view.revealed && !answered && !view.locked && left <= 0 ? <p className="mt-5 text-center text-lg font-bold text-rose-300">{t.live.timeUp}</p> : null}
 
       <div className="mt-6 grid grid-cols-1 gap-3">
         {q.options.map((o, i) => {
@@ -210,11 +288,11 @@ export function PollPlayer({ code }: { code: string }) {
             <motion.button
               key={i}
               type="button"
-              disabled={answered || view.revealed || busy}
+              disabled={answered || closed || busy}
               onClick={() => answer(i)}
               whileTap={{ scale: 0.96 }}
               className={`flex min-h-16 items-center gap-3 rounded-2xl px-4 py-3 text-left text-[17px] font-semibold shadow-lg transition ${st.bg} ${
-                answered && !mine ? "opacity-35" : ""
+                (answered && !mine) || (closed && !mine) ? "opacity-35" : ""
               } ${mine ? `ring-4 ${st.ring}` : ""}`}
             >
               <span className="text-2xl">{st.shape}</span>
