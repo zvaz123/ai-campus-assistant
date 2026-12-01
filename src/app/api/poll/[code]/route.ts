@@ -12,15 +12,15 @@ const noStore = { headers: { "Cache-Control": "no-store" } };
 /** GET — состояние опроса: ?host=1 — для преподавателя-владельца, иначе для участника (?p=<id участника>). */
 export async function GET(req: Request, ctx: { params: Promise<{ code: string }> }) {
   const { code } = await ctx.params;
-  const p = getPoll(code);
+  const p = await getPoll(code);
   if (!p) return NextResponse.json({ error: "not_found" }, { status: 404 });
   const url = new URL(req.url);
   if (url.searchParams.get("host")) {
     const s = await getSession();
     if (!s || s.sub !== p.teacherId) return NextResponse.json({ error: "forbidden" }, { status: 403 });
-    return NextResponse.json(hostView(p), noStore);
+    return NextResponse.json(await hostView(p), noStore);
   }
-  return NextResponse.json(playerView(p, url.searchParams.get("p")), noStore);
+  return NextResponse.json(await playerView(p, url.searchParams.get("p")), noStore);
 }
 
 const Op = z.discriminatedUnion("op", [
@@ -32,7 +32,7 @@ const Op = z.discriminatedUnion("op", [
 /** POST — участник: join / answer (без входа в аккаунт); преподаватель: next / reveal / finish. */
 export async function POST(req: Request, ctx: { params: Promise<{ code: string }> }) {
   const { code } = await ctx.params;
-  const p = getPoll(code);
+  const p = await getPoll(code);
   if (!p) return NextResponse.json({ error: "not_found" }, { status: 404 });
   const parsed = Op.safeParse(await req.json().catch(() => null));
   if (!parsed.success) return NextResponse.json({ error: "bad_request" }, { status: 400 });
@@ -41,16 +41,15 @@ export async function POST(req: Request, ctx: { params: Promise<{ code: string }
   if (body.op === "join") {
     const ip = req.headers.get("x-forwarded-for")?.split(",")[0]?.trim() || "local";
     if (!rateLimit(`poll-join:${ip}`, 30, 60_000).ok) return NextResponse.json({ error: "rate_limited" }, { status: 429 });
-    const pid = join(p, body.name.replace(/[<>]/g, ""), body.device);
-    return NextResponse.json({ pid, ...playerView(p, pid) }, noStore);
+    const pid = await join(p, body.name.replace(/[<>]/g, ""), body.device);
+    return NextResponse.json({ pid, ...(await playerView(p, pid)) }, noStore);
   }
   if (body.op === "answer") {
-    const r = answer(p, body.pid, body.option);
-    return NextResponse.json({ result: r, ...playerView(p, body.pid) }, { status: r === "ok" || r === "already" ? 200 : 409, ...noStore });
+    const r = await answer(p, body.pid, body.option);
+    return NextResponse.json({ result: r, ...(await playerView(p, body.pid)) }, { status: r === "ok" || r === "already" ? 200 : 409, ...noStore });
   }
 
   const s = await getSession();
   if (!s || s.sub !== p.teacherId) return NextResponse.json({ error: "forbidden" }, { status: 403 });
-  control(p, body.op);
-  return NextResponse.json(hostView(p), noStore);
+  return NextResponse.json(await hostView(await control(p, body.op)), noStore);
 }

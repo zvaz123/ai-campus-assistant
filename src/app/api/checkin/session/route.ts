@@ -43,9 +43,9 @@ export async function GET(req: Request) {
   const id = new URL(req.url).searchParams.get("id");
   const provider = getProvider();
   const s = await getTeacherSession(t.user.id, id, provider);
-  if (id) return s ? NextResponse.json(view(s), noStore) : NextResponse.json({ error: "not_found" }, { status: 404 });
+  if (id) return s ? NextResponse.json(await view(s), noStore) : NextResponse.json({ error: "not_found" }, { status: 404 });
   const { lessons, date } = await candidateLessons(t.user);
-  const body: CheckinOverview = { active: s ? view(s) : null, lessons, lessonsDate: date };
+  const body: CheckinOverview = { active: s ? await view(s) : null, lessons, lessonsDate: date };
   return NextResponse.json(body, noStore);
 }
 
@@ -79,7 +79,7 @@ export async function POST(req: Request) {
     },
     provider,
   );
-  return NextResponse.json(view(s), noStore);
+  return NextResponse.json(await view(s), noStore);
 }
 
 const MarkBody = z.object({ id: z.string().min(6).max(40), studentId: z.string().min(1).max(80), mark: z.enum(["present", "half", "absent"]) });
@@ -92,7 +92,7 @@ export async function PATCH(req: Request) {
   if (!parsed.success) return NextResponse.json({ error: "bad_request" }, { status: 400 });
   const { id, studentId, mark } = parsed.data;
   const s = await setMark(t.user.id, id, studentId, mark, getProvider());
-  return s ? NextResponse.json(view(s), noStore) : NextResponse.json({ error: "not_found" }, { status: 404 });
+  return s ? NextResponse.json(await view(s), noStore) : NextResponse.json({ error: "not_found" }, { status: 404 });
 }
 
 /** DELETE ?id= — завершить отметку (отсутствующим ставится пропуск пары = 2 урока). */
@@ -102,5 +102,5 @@ export async function DELETE(req: Request) {
   const id = new URL(req.url).searchParams.get("id");
   if (!id) return NextResponse.json({ error: "bad_request" }, { status: 400 });
   const s = await closeSession(t.user.id, id, getProvider());
-  return s ? NextResponse.json(view(s), noStore) : NextResponse.json({ error: "not_found" }, { status: 404 });
+  return s ? NextResponse.json(await view(s), noStore) : NextResponse.json({ error: "not_found" }, { status: 404 });
 }

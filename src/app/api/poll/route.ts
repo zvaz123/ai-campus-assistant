@@ -29,6 +29,6 @@ export async function POST(req: Request) {
   const parsed = Body.safeParse(await req.json().catch(() => null));
   if (!parsed.success) return NextResponse.json({ error: "bad_request" }, { status: 400 });
   const questions = parsed.data.questions.map((q) => ({ ...q, answer: typeof q.answer === "number" && q.answer < q.options.length ? q.answer : null }));
-  const p = createPoll(user.id, parsed.data.title, questions);
-  return NextResponse.json(hostView(p), { headers: { "Cache-Control": "no-store" } });
+  const p = await createPoll(user.id, parsed.data.title, questions);
+  return NextResponse.json(await hostView(p), { headers: { "Cache-Control": "no-store" } });
 }

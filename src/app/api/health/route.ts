@@ -4,6 +4,7 @@ import { getProvider } from "@/lib/university";
 import { isGeminiConfigured } from "@/lib/ai/gemini";
 import { knowledgeStats } from "@/lib/ai/rag";
 import { isMoodleConfigured } from "@/lib/university/moodle";
+import { kvBackend } from "@/lib/kv";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -19,6 +20,8 @@ export async function GET() {
     demo: config.isDemo,
     gemini: isGeminiConfigured() ? { configured: true, model: config.geminiModel } : { configured: false },
     moodle: isMoodleConfigured(),
+    // общее хранилище для QR-отметки и живого опроса: redis — работает на нескольких серверах Vercel
+    sharedStore: kvBackend(),
     knowledge: knowledgeStats(),
     time: new Date().toISOString(),
   });

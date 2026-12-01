@@ -6,6 +6,7 @@
 import bcrypt from "bcryptjs";
 import { config } from "@/lib/config";
 import { BELLS } from "@/lib/bells";
+import { kv, kvBackend } from "@/lib/kv";
 import { addDays, campusNow, weekdayOf, weekParity } from "./time";
 import { buildAttendanceSummary, letterFromScore, semesterSummary } from "./attendance-math";
 import type {
@@ -233,9 +234,25 @@ const DEMO_CLASSMATES = GROUP_ATTENDANCE_RAW.filter((s) => s.id !== "demo-studen
   email: `student${i + 2}@ku.edu.kz`,
 }));
 
-/** Журнал QR-отметок в демо-режиме (живёт в памяти сервера). */
+/**
+ * Журнал QR-отметок в демо-режиме. Хранится в общем хранилище (Redis на Vercel),
+ * а здесь — копия, которую подгружаем перед расчётами (loadLog).
+ */
 const gDemo = globalThis as unknown as { __demoAttendanceLog?: Map<string, AttendanceRecord> };
 const attendanceLog = (gDemo.__demoAttendanceLog ??= new Map<string, AttendanceRecord>());
+const LOG_KEY = "demo:attendance";
+const LOG_TTL = 30 * 86_400;
+
+async function loadLog() {
+  if (kvBackend() !== "redis") return; // локально всё и так в памяти одного процесса
+  try {
+    const all = await kv.hgetall<AttendanceRecord>(LOG_KEY);
+    attendanceLog.clear();
+    for (const [k, v] of Object.entries(all)) attendanceLog.set(k, v);
+  } catch (e) {
+    console.error("[demo] load attendance log:", (e as Error).message);
+  }
+}
 
 /** Добавляет к сводке отметки, сделанные через QR (в уроках: пара = 2 урока). */
 function withLog<T extends { held: number; absences: number }>(studentId: string, courseName: string, base: T): T {
@@ -496,7 +513,11 @@ export class DemoProvider implements UniversityProvider {
   }
 
   async recordAttendance(entries: AttendanceRecord[]): Promise<void> {
-    for (const e of entries) attendanceLog.set(`${e.studentId}|${e.courseName}|${e.date}`, e);
+    for (const e of entries) {
+      const key = `${e.studentId}|${e.courseName}|${e.date}`;
+      attendanceLog.set(key, e);
+      if (kvBackend() === "redis") await kv.hset(LOG_KEY, key, e, LOG_TTL);
+    }
   }
 
   async getGrades(user: CampusUser): Promise<GradeRecord[]> {
