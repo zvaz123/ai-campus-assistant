@@ -120,6 +120,33 @@ export interface StudentRisk {
   status: "warning" | "critical";
 }
 
+/** Посещаемость одного слота расписания преподавателя (день недели × пара) за семестр. */
+export interface HeatCell {
+  groupCode: string;
+  courseName: string;
+  weekday: number; // 1 = пн … 7 = вс
+  period: number;
+  /** доля посещённых уроков, % */
+  rate: number;
+  /** сколько занятий учтено */
+  lessons: number;
+}
+
+/** Студент по дисциплине преподавателя — для прогноза «кто, вероятно, не сдаст». */
+export interface StudentOutlookInput {
+  studentName: string;
+  groupCode: string;
+  courseName: string;
+  rk1: number | null;
+  rk2: number | null;
+  absences: number;
+  held: number;
+  /** неуважительные пропуски за семестр по всем предметам */
+  semesterUnexcused: number;
+  submitted: number;
+  overdue: number;
+}
+
 /** Экзамен сессии. */
 export interface Exam {
   courseName: string;
@@ -161,6 +188,8 @@ export interface UniversityProvider {
   getCourseNames(user: CampusUser): Promise<string[]>;
   /** Для преподавателя: студенты его групп и дисциплин, близкие к лимиту пропусков (необязательно). */
   getStudentsAtRisk?(teacher: CampusUser): Promise<StudentRisk[]>;
+  /** Аналитика преподавателя: посещаемость по слотам расписания и данные студентов для прогноза (необязательно). */
+  getTeacherAnalytics?(teacher: CampusUser): Promise<{ cells: HeatCell[]; students: StudentOutlookInput[] }>;
   /** Расписание экзаменов сессии (необязательно) — для планировщика подготовки и предупреждений. */
   getExams?(user: CampusUser): Promise<Exam[]>;
   /** Сколько учебных дней подряд без пропусков (необязательно) — для достижений. */

@@ -11,6 +11,8 @@ import { buildAttendanceSummary, letterFromScore, semesterSummary } from "./atte
 import type {
   Assignment,
   Exam,
+  HeatCell,
+  StudentOutlookInput,
   AttendanceRecord,
   AttendanceSummary,
   CampusUser,
@@ -177,6 +179,24 @@ const GROUP_ATTENDANCE_RAW = [
   { id: "demo-student-6", studentName: "Денис Орлов", groupCode: "ВТ-23", courseName: "Физика", totalLessons: 60, held: 40, absences: 9, excused: 0, others: 33, othersExcused: 1 }, // 41/40 — лимит
   { id: "demo-student-7", studentName: "Асель Муратова", groupCode: "ВТ-23", courseName: "Физика", totalLessons: 60, held: 40, absences: 1, excused: 1, others: 4, othersExcused: 0 }, // 4/40
 ];
+
+/** Успеваемость студентов по физике (для аналитики преподавателя): РК1, сданные и просроченные задания. */
+const PHYSICS_PROGRESS: Record<string, { rk1: number; submitted: number; overdue: number }> = {
+  "demo-student-1": { rk1: 74, submitted: 0, overdue: 0 },
+  "demo-student-2": { rk1: 48, submitted: 0, overdue: 2 },
+  "demo-student-3": { rk1: 91, submitted: 3, overdue: 0 },
+  "demo-student-4": { rk1: 61, submitted: 1, overdue: 1 },
+  "demo-student-5": { rk1: 66, submitted: 2, overdue: 0 },
+  "demo-student-6": { rk1: 43, submitted: 0, overdue: 2 },
+  "demo-student-7": { rk1: 88, submitted: 3, overdue: 0 },
+};
+
+/** Детерминированный «шум» 0…1 по строке — чтобы демо-карта выглядела живой, но не менялась. */
+function noise(key: string): number {
+  let h = 2166136261;
+  for (let i = 0; i < key.length; i++) h = Math.imul(h ^ key.charCodeAt(i), 16777619);
+  return ((h >>> 0) % 1000) / 1000;
+}
 
 /** Распределяет total по строкам пропорционально весам (метод наибольших остатков). */
 function distribute(total: number, weights: number[]): number[] {
@@ -368,6 +388,58 @@ export class DemoProvider implements UniversityProvider {
   async getAttendance(user: CampusUser): Promise<AttendanceSummary[]> {
     if (user.role !== "student") return [];
     return studentRows(user.id).map(buildAttendanceSummary);
+  }
+
+  /**
+   * Аналитика преподавателя. Посещаемость по слотам с реальными закономерностями:
+   * первая пара в понедельник и вечерние пары посещают хуже, суббота — тоже.
+   */
+  async getTeacherAnalytics(teacher: CampusUser): Promise<{ cells: HeatCell[]; students: StudentOutlookInput[] }> {
+    if (teacher.role !== "teacher") return { cells: [], students: [] };
+    const slots = SLOTS.filter((s) => s.teacher === teacher.fullName);
+    // учебных недель с начала семестра
+    const weeks = Math.max(1, Math.round((Date.now() - new Date(`${config.semesterStart}T00:00:00Z`).getTime()) / (7 * 86_400_000)));
+
+    const cells: HeatCell[] = [];
+    // демо: преподаватель видит все слоты своих групп (весь день недели), а не только свои
+    const groups = [...new Set(slots.map((s) => s.group))];
+    for (const group of groups) {
+      for (let weekday = 1; weekday <= 6; weekday++) {
+        for (let period = 1; period <= 5; period++) {
+          const s = SLOTS.find((x) => x.group === group && x.weekday === weekday && x.period === period);
+          if (!s) continue;
+          let rate = 90 - noise(`${group}${weekday}${period}`) * 8;
+          if (weekday === 1 && period === 1) rate -= 30; // понедельник, 08:30
+          else if (period === 1) rate -= 9;
+          if (period >= 4) rate -= 7;
+          if (weekday === 6) rate -= 14;
+          if (s.course === "Физическая культура") rate -= 6;
+          if (group === "ВТ-23") rate -= 3;
+          cells.push({ groupCode: group, courseName: s.course, weekday, period, rate: Math.round(Math.max(35, Math.min(99, rate)) * 10) / 10, lessons: weeks });
+        }
+      }
+    }
+
+    const taught = new Set(slots.map((s) => `${s.group}|${s.course}`));
+    const students: StudentOutlookInput[] = GROUP_ATTENDANCE_RAW.filter((r) => taught.has(`${r.groupCode}|${r.courseName}`)).map((r) => {
+      const rows = studentRows(r.id);
+      const course = rows.find((x) => x.courseName === r.courseName)!;
+      const sem = semesterSummary(rows);
+      const p = PHYSICS_PROGRESS[r.id] ?? { rk1: 70, submitted: 1, overdue: 0 };
+      return {
+        studentName: r.studentName,
+        groupCode: r.groupCode,
+        courseName: r.courseName,
+        rk1: p.rk1,
+        rk2: null,
+        absences: course.absences,
+        held: course.held,
+        semesterUnexcused: sem.unexcused,
+        submitted: p.submitted,
+        overdue: p.overdue,
+      };
+    });
+    return { cells, students };
   }
 
   /** Сессия начинается через 18 дней: экзамен раз в 3 дня, в 09:00. */

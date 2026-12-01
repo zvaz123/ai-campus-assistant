@@ -1,0 +1,386 @@
+"use client";
+
+import { AnimatePresence, motion } from "framer-motion";
+import { ArrowLeft, ArrowRight, Check, Eye, Flag, LoaderCircle, Maximize2, Plus, Presentation, Trash2, Trophy, Users } from "lucide-react";
+import Link from "next/link";
+import QRCode from "qrcode";
+import { useCallback, useEffect, useState } from "react";
+import { Brand } from "@/components/brand";
+import { ThemeToggle } from "@/components/theme-toggle";
+import { useI18n } from "@/lib/i18n/provider";
+import { LETTERS, OPTION_STYLE } from "./options";
+
+export const IMPORT_KEY = "campus_live_import";
+
+interface DraftQ {
+  question: string;
+  options: string[];
+  answer: number | null;
+}
+
+interface HostView {
+  code: string;
+  title: string;
+  current: number;
+  total: number;
+  revealed: boolean;
+  finished: boolean;
+  participants: string[];
+  question: { question: string; options: string[]; answer: number | null } | null;
+  counts: number[];
+  answered: number;
+  leaderboard: { name: string; score: number }[];
+  summary: { question: string; answered: number; correct: number | null }[];
+}
+
+const emptyQ = (): DraftQ => ({ question: "", options: ["", "", "", ""], answer: 0 });
+
+function Qr({ value, size = 220 }: { value: string; size?: number }) {
+  const [svg, setSvg] = useState("");
+  useEffect(() => {
+    QRCode.toString(value, { type: "svg", margin: 1, errorCorrectionLevel: "M", color: { dark: "#0c1224", light: "#ffffff" } })
+      .then(setSvg)
+      .catch(() => {});
+  }, [value]);
+  return <div style={{ width: size, height: size }} className="[&>svg]:h-full [&>svg]:w-full" dangerouslySetInnerHTML={{ __html: svg }} />;
+}
+
+function Editor({ onStart, busy }: { onStart: (title: string, qs: DraftQ[]) => void; busy: boolean }) {
+  const { t } = useI18n();
+  const [title, setTitle] = useState("");
+  const [qs, setQs] = useState<DraftQ[]>([emptyQ()]);
+  const [imported, setImported] = useState(false);
+
+  // вопросы из ИИ-генератора тестов
+  useEffect(() => {
+    try {
+      const raw = sessionStorage.getItem(IMPORT_KEY);
+      if (!raw) return;
+      sessionStorage.removeItem(IMPORT_KEY);
+      const d = JSON.parse(raw) as { title?: string; questions: { question: string; options: string[]; answer: number }[] };
+      if (Array.isArray(d.questions) && d.questions.length) {
+        setTitle(d.title ?? "");
+        setQs(d.questions.slice(0, 30).map((q) => ({ question: q.question, options: [...q.options, "", "", "", ""].slice(0, 4), answer: q.answer })));
+        setImported(true);
+      }
+    } catch {
+      /* ignore */
+    }
+  }, []);
+
+  const set = (i: number, patch: Partial<DraftQ>) => setQs((list) => list.map((q, j) => (j === i ? { ...q, ...patch } : q)));
+  const valid = qs.filter((q) => q.question.trim() && q.options.filter((o) => o.trim()).length >= 2);
+
+  return (
+    <div className="mx-auto w-full max-w-3xl">
+      <div className="flex items-center gap-4">
+        <span className="inline-flex h-14 w-14 shrink-0 items-center justify-center rounded-2xl bg-gradient-to-br from-rose-500 via-amber-500 to-emerald-500 text-white shadow-lg">
+          <Presentation className="h-7 w-7" />
+        </span>
+        <div>
+          <h1 className="text-2xl font-bold tracking-tight sm:text-3xl">{t.live.title}</h1>
+          <p className="mt-1 text-[14px] leading-snug text-slate-600 dark:text-slate-400">{t.live.intro}</p>
+        </div>
+      </div>
+
+      {imported ? <p className="mt-5 rounded-xl bg-violet-50 px-3 py-2 text-sm font-medium text-violet-700 dark:bg-violet-500/10 dark:text-violet-300">{t.live.imported}</p> : null}
+
+      <input
+        value={title}
+        onChange={(e) => setTitle(e.target.value.slice(0, 120))}
+        placeholder={t.live.titlePlaceholder}
+        className="mt-6 h-12 w-full rounded-xl border border-slate-200 bg-white px-4 text-[16px] font-semibold outline-none focus:border-indigo-500 focus:ring-4 focus:ring-indigo-500/15 dark:border-white/10 dark:bg-slate-900"
+      />
+
+      <ol className="mt-4 space-y-3">
+        {qs.map((q, i) => (
+          <li key={i} className="rounded-2xl border border-slate-200/80 bg-white/75 p-4 shadow-sm backdrop-blur-md dark:border-white/10 dark:bg-slate-900/55">
+            <div className="flex items-center gap-2">
+              <span className="font-bold text-indigo-600 dark:text-indigo-300">{i + 1}.</span>
+              <input
+                value={q.question}
+                onChange={(e) => set(i, { question: e.target.value.slice(0, 400) })}
+                placeholder={t.live.questionPlaceholder}
+                className="h-10 min-w-0 flex-1 rounded-lg border border-slate-200 bg-white px-3 text-[15px] outline-none focus:border-indigo-500 dark:border-white/10 dark:bg-slate-900"
+              />
+              <button
+                type="button"
+                onClick={() => setQs((l) => (l.length > 1 ? l.filter((_, j) => j !== i) : l))}
+                aria-label={t.chat.remove}
+                className="inline-flex h-10 w-10 items-center justify-center rounded-lg text-slate-400 hover:bg-red-50 hover:text-red-600 dark:hover:bg-red-500/10"
+              >
+                <Trash2 className="h-4 w-4" />
+              </button>
+            </div>
+            <div className="mt-3 grid gap-2 sm:grid-cols-2">
+              {q.options.map((o, j) => (
+                <label key={j} className="flex items-center gap-2">
+                  <span className={`inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-lg text-sm font-bold text-white ${OPTION_STYLE[j].bg}`}>{OPTION_STYLE[j].shape}</span>
+                  <input
+                    value={o}
+                    onChange={(e) => set(i, { options: q.options.map((x, k) => (k === j ? e.target.value.slice(0, 200) : x)) })}
+                    placeholder={`${t.live.option} ${LETTERS[j]}`}
+                    className="h-9 min-w-0 flex-1 rounded-lg border border-slate-200 bg-white px-2.5 text-[14px] outline-none focus:border-indigo-500 dark:border-white/10 dark:bg-slate-900"
+                  />
+                  <button
+                    type="button"
+                    onClick={() => set(i, { answer: q.answer === j ? null : j })}
+                    title={t.live.markCorrect}
+                    aria-pressed={q.answer === j}
+                    className={`inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border transition ${
+                      q.answer === j ? "border-emerald-400 bg-emerald-500 text-white" : "border-slate-200 text-slate-300 hover:text-emerald-500 dark:border-white/10"
+                    }`}
+                  >
+                    <Check className="h-4 w-4" />
+                  </button>
+                </label>
+              ))}
+            </div>
+          </li>
+        ))}
+      </ol>
+
+      <div className="mt-4 flex flex-wrap gap-2">
+        <button type="button" onClick={() => setQs((l) => [...l, emptyQ()])} className="inline-flex h-11 items-center gap-2 rounded-xl border border-slate-200 px-4 text-sm font-semibold hover:bg-slate-50 dark:border-white/10 dark:hover:bg-white/5">
+          <Plus className="h-4 w-4" /> {t.live.addQuestion}
+        </button>
+        <Link href="/quiz-gen" className="inline-flex h-11 items-center gap-2 rounded-xl border border-violet-200 px-4 text-sm font-semibold text-violet-700 hover:bg-violet-50 dark:border-violet-400/30 dark:text-violet-300 dark:hover:bg-violet-500/10">
+          ✨ {t.live.fromAi}
+        </Link>
+        <button
+          type="button"
+          disabled={!valid.length || busy}
+          onClick={() =>
+            onStart(
+              title,
+              valid.map((q) => {
+                const opts = q.options.map((o) => o.trim()).filter(Boolean);
+                return { question: q.question.trim(), options: opts, answer: q.answer !== null && q.answer < opts.length && q.options[q.answer]?.trim() ? q.answer : null };
+              }),
+            )
+          }
+          className="ml-auto inline-flex h-11 items-center gap-2 rounded-xl bg-gradient-to-r from-indigo-500 to-indigo-700 px-5 text-sm font-semibold text-white shadow-md shadow-indigo-600/30 disabled:opacity-50"
+        >
+          {busy ? <LoaderCircle className="h-4 w-4 animate-spin" /> : <Presentation className="h-4 w-4" />} {t.live.start}
+        </button>
+      </div>
+    </div>
+  );
+}
+
+function Live({ v, onOp, busy }: { v: HostView; onOp: (op: "next" | "reveal" | "finish") => void; busy: boolean }) {
+  const { t, fmt } = useI18n();
+  const joinUrl = typeof window !== "undefined" ? `${window.location.origin}/poll/${v.code}` : "";
+  const host = typeof window !== "undefined" ? window.location.host : "";
+  const max = Math.max(1, ...v.counts);
+
+  if (v.finished) {
+    return (
+      <motion.div initial={{ opacity: 0, scale: 0.97 }} animate={{ opacity: 1, scale: 1 }} className="mx-auto w-full max-w-3xl">
+        <h1 className="flex items-center gap-3 text-3xl font-bold">
+          <Trophy className="h-8 w-8 text-amber-500" /> {t.live.results}
+        </h1>
+        {v.leaderboard.length ? (
+          <ol className="mt-6 space-y-2">
+            {v.leaderboard.map((l, i) => (
+              <motion.li
+                key={l.name + i}
+                initial={{ opacity: 0, x: -20 }}
+                animate={{ opacity: 1, x: 0 }}
+                transition={{ delay: 0.15 * (v.leaderboard.length - i) }}
+                className={`flex items-center gap-4 rounded-2xl p-4 text-lg font-semibold shadow-sm ${i === 0 ? "bg-gradient-to-r from-amber-300 to-amber-500 text-white" : "bg-white/80 dark:bg-slate-900/60"}`}
+              >
+                <span className="w-8 text-center text-2xl">{["🥇", "🥈", "🥉"][i] ?? i + 1}</span>
+                <span className="flex-1 truncate">{l.name}</span>
+                <span className="tabular-nums">{fmt(t.live.points, { n: l.score })}</span>
+              </motion.li>
+            ))}
+          </ol>
+        ) : null}
+        <ul className="mt-6 space-y-2">
+          {v.summary.map((s, i) => (
+            <li key={i} className="flex items-center gap-3 rounded-xl bg-white/70 px-3 py-2 text-sm dark:bg-slate-900/50">
+              <span className="font-bold text-indigo-600 dark:text-indigo-300">{i + 1}.</span>
+              <span className="min-w-0 flex-1 truncate">{s.question}</span>
+              <span className="shrink-0 tabular-nums text-slate-500">
+                {s.correct === null ? fmt(t.live.answeredN, { n: s.answered }) : fmt(t.live.correctOf, { n: s.correct, total: s.answered })}
+              </span>
+            </li>
+          ))}
+        </ul>
+        <button type="button" onClick={() => location.reload()} className="mt-6 inline-flex h-11 items-center gap-2 rounded-xl bg-gradient-to-r from-indigo-500 to-indigo-700 px-5 text-sm font-semibold text-white">
+          <Plus className="h-4 w-4" /> {t.live.newPoll}
+        </button>
+      </motion.div>
+    );
+  }
+
+  if (v.current < 0) {
+    return (
+      <div className="mx-auto grid w-full max-w-5xl items-center gap-8 lg:grid-cols-[auto_1fr]">
+        <motion.div initial={{ opacity: 0, scale: 0.9 }} animate={{ opacity: 1, scale: 1 }} className="mx-auto rounded-[28px] bg-white p-5 shadow-2xl ring-1 ring-slate-200">
+          <Qr value={joinUrl} size={300} />
+        </motion.div>
+        <div>
+          <p className="text-[15px] font-semibold uppercase tracking-wider text-slate-500">{t.live.join}</p>
+          <p className="mt-1 text-xl text-slate-600 dark:text-slate-300">
+            {host}/poll · {t.live.code}
+          </p>
+          <p className="mt-1 font-mono text-7xl font-bold tracking-[0.15em] text-indigo-600 dark:text-indigo-300">{v.code}</p>
+          <p className="mt-6 flex items-center gap-2 text-2xl font-bold">
+            <Users className="h-7 w-7 text-indigo-500" /> {fmt(t.live.joined, { n: v.participants.length })}
+          </p>
+          <div className="mt-3 flex max-h-40 flex-wrap gap-2 overflow-y-auto">
+            <AnimatePresence>
+              {v.participants.map((n, i) => (
+                <motion.span key={n + i} initial={{ opacity: 0, scale: 0.5 }} animate={{ opacity: 1, scale: 1 }} className="rounded-full bg-indigo-100 px-3 py-1 text-sm font-semibold text-indigo-800 dark:bg-indigo-500/20 dark:text-indigo-200">
+                  {n}
+                </motion.span>
+              ))}
+            </AnimatePresence>
+          </div>
+          <button
+            type="button"
+            disabled={busy}
+            onClick={() => onOp("next")}
+            className="mt-8 inline-flex h-14 items-center gap-2 rounded-2xl bg-gradient-to-r from-indigo-500 to-indigo-700 px-8 text-lg font-bold text-white shadow-lg shadow-indigo-600/30 disabled:opacity-60"
+          >
+            {t.live.go} <ArrowRight className="h-5 w-5" />
+          </button>
+        </div>
+      </div>
+    );
+  }
+
+  const q = v.question!;
+  return (
+    <div className="mx-auto w-full max-w-5xl">
+      <div className="flex items-start justify-between gap-6">
+        <div className="min-w-0">
+          <p className="text-sm font-semibold uppercase tracking-wider text-slate-500">{fmt(t.live.questionN, { n: v.current + 1, total: v.total })}</p>
+          <motion.h1 key={v.current} initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} className="mt-2 text-3xl font-bold leading-tight sm:text-4xl">
+            {q.question}
+          </motion.h1>
+        </div>
+        <div className="hidden shrink-0 flex-col items-center rounded-2xl bg-white p-2 shadow-lg ring-1 ring-slate-200 sm:flex">
+          <Qr value={joinUrl} size={96} />
+          <span className="mt-1 font-mono text-sm font-bold text-slate-800">{v.code}</span>
+        </div>
+      </div>
+
+      <div className="mt-8 space-y-3">
+        {q.options.map((o, i) => {
+          const st = OPTION_STYLE[i];
+          const n = v.counts[i] ?? 0;
+          const correct = v.revealed && q.answer === i;
+          const dim = v.revealed && q.answer !== null && q.answer !== i;
+          return (
+            <div key={i} className={`relative overflow-hidden rounded-2xl border-2 transition ${correct ? "border-emerald-400 shadow-lg shadow-emerald-500/20" : "border-transparent"} ${dim ? "opacity-45" : ""}`}>
+              <div className="absolute inset-0 bg-slate-100 dark:bg-white/5" />
+              <motion.div className={`absolute inset-y-0 left-0 ${st.bar} opacity-90`} initial={{ width: 0 }} animate={{ width: `${(n / max) * 100}%` }} transition={{ type: "spring", stiffness: 90, damping: 18 }} />
+              <div className="relative flex items-center gap-4 px-4 py-4">
+                <span className={`inline-flex h-12 w-12 shrink-0 items-center justify-center rounded-xl text-xl font-bold text-white shadow ${st.bg}`}>{st.shape}</span>
+                <span className="min-w-0 flex-1 text-xl font-semibold">{o}</span>
+                {correct ? <Check className="h-7 w-7 shrink-0 text-emerald-600 dark:text-emerald-300" strokeWidth={3} /> : null}
+                <motion.span key={n} initial={{ scale: 1.4 }} animate={{ scale: 1 }} className="w-12 shrink-0 text-right text-2xl font-bold tabular-nums">
+                  {n}
+                </motion.span>
+              </div>
+            </div>
+          );
+        })}
+      </div>
+
+      <div className="mt-6 flex flex-wrap items-center gap-3">
+        <span className="mr-auto text-lg font-semibold text-slate-600 dark:text-slate-300">{fmt(t.live.answered, { n: v.answered, total: v.participants.length })}</span>
+        {!v.revealed && q.answer !== null ? (
+          <button type="button" disabled={busy} onClick={() => onOp("reveal")} className="inline-flex h-12 items-center gap-2 rounded-xl bg-emerald-500 px-5 font-semibold text-white shadow-md disabled:opacity-60">
+            <Eye className="h-5 w-5" /> {t.live.reveal}
+          </button>
+        ) : null}
+        <button type="button" disabled={busy} onClick={() => onOp("next")} className="inline-flex h-12 items-center gap-2 rounded-xl bg-gradient-to-r from-indigo-500 to-indigo-700 px-5 font-semibold text-white shadow-md disabled:opacity-60">
+          {v.current + 1 >= v.total ? <Flag className="h-5 w-5" /> : <ArrowRight className="h-5 w-5" />}
+          {v.current + 1 >= v.total ? t.live.finish : t.live.next}
+        </button>
+      </div>
+    </div>
+  );
+}
+
+export function LiveHost() {
+  const { t } = useI18n();
+  const [view, setView] = useState<HostView | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState(false);
+
+  async function start(title: string, questions: DraftQ[]) {
+    setBusy(true);
+    setError(false);
+    try {
+      const res = await fetch("/api/poll", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ title, questions }) });
+      if (!res.ok) throw new Error();
+      setView(await res.json());
+    } catch {
+      setError(true);
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  const op = useCallback(
+    async (o: "next" | "reveal" | "finish") => {
+      if (!view) return;
+      setBusy(true);
+      try {
+        const res = await fetch(`/api/poll/${view.code}`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ op: o }) });
+        if (res.ok) setView(await res.json());
+      } finally {
+        setBusy(false);
+      }
+    },
+    [view],
+  );
+
+  // живое обновление: участники и ответы
+  const code = view && !view.finished ? view.code : null;
+  useEffect(() => {
+    if (!code) return;
+    const id = setInterval(async () => {
+      try {
+        const res = await fetch(`/api/poll/${code}?host=1`, { cache: "no-store" });
+        if (res.ok) setView(await res.json());
+      } catch {
+        /* следующий опрос */
+      }
+    }, 1200);
+    return () => clearInterval(id);
+  }, [code]);
+
+  return (
+    <div className="relative isolate flex min-h-dvh flex-col overflow-hidden bg-white text-slate-900 dark:bg-[#060b18] dark:text-slate-100">
+      <div aria-hidden className="pointer-events-none absolute inset-0 -z-10 overflow-hidden">
+        <div className="absolute -left-[10%] -top-[15%] h-[520px] w-[520px] animate-aurora rounded-full bg-rose-300/20 blur-[110px] dark:bg-rose-500/10" />
+        <div className="absolute -right-[10%] bottom-[-10%] h-[480px] w-[480px] animate-aurora-slow rounded-full bg-emerald-300/20 blur-[110px] dark:bg-emerald-500/10" />
+        <div className="bg-grid absolute inset-0" />
+      </div>
+      <header className="flex h-16 shrink-0 items-center gap-3 border-b border-slate-200/70 bg-white/60 px-3 backdrop-blur-xl dark:border-white/10 dark:bg-slate-950/50 sm:px-6">
+        <Link href="/chat" className="inline-flex h-10 items-center gap-1.5 rounded-lg px-2 text-sm font-medium text-slate-600 hover:bg-slate-100 dark:text-slate-300 dark:hover:bg-white/5">
+          <ArrowLeft className="h-4 w-4" /> <span className="hidden sm:inline">{t.gpa.back}</span>
+        </Link>
+        <div className="min-w-0 flex-1">
+          <Brand compact subtitle={view?.title || t.live.title} />
+        </div>
+        {view ? (
+          <button type="button" onClick={() => document.documentElement.requestFullscreen?.().catch(() => {})} className="hidden h-10 items-center gap-2 rounded-lg border border-slate-200 px-3 text-sm font-medium hover:bg-slate-50 dark:border-white/10 dark:hover:bg-white/5 sm:inline-flex">
+            <Maximize2 className="h-4 w-4" /> {t.qr.fullscreen}
+          </button>
+        ) : null}
+        <ThemeToggle />
+      </header>
+      <main className="flex flex-1 items-start justify-center px-4 py-8 sm:px-8 lg:items-center">
+        {error ? <p className="text-red-600">{t.live.error}</p> : null}
+        {view ? <Live v={view} onOp={op} busy={busy} /> : <Editor onStart={start} busy={busy} />}
+      </main>
+    </div>
+  );
+}

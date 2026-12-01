@@ -2,6 +2,8 @@
 
 import { AnimatePresence, motion } from "framer-motion";
 import {
+  BarChart3,
+  Presentation,
   Bell,
   BellOff,
   BellRing,
@@ -243,6 +245,8 @@ export function Sidebar(p: Props) {
                 ]
               : [
                   { href: "/attendance", icon: QrCode, title: t.qr.menu, desc: t.qr.menuDesc, tone: "from-indigo-500 to-indigo-700" },
+                  { href: "/live", icon: Presentation, title: t.live.menu, desc: t.live.menuDesc, tone: "from-rose-500 via-amber-500 to-emerald-500" },
+                  { href: "/analytics", icon: BarChart3, title: t.analytics.menu, desc: t.analytics.menuDesc, tone: "from-rose-500 to-orange-500" },
                   { href: "/quiz-gen", icon: Wand2, title: t.quiz.menu, desc: t.quiz.menuDesc, tone: "from-fuchsia-500 to-violet-600" },
                 ]
             ).map(({ href, icon: Icon, title, desc, tone }) => (

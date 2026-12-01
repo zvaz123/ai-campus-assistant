@@ -1,0 +1,34 @@
+import { NextResponse } from "next/server";
+import { z } from "zod";
+import { getSession, sessionToUser } from "@/lib/auth/server";
+import { createPoll, hostView } from "@/lib/poll/store";
+
+export const runtime = "nodejs";
+export const dynamic = "force-dynamic";
+
+const Body = z.object({
+  title: z.string().trim().max(120).default(""),
+  questions: z
+    .array(
+      z.object({
+        question: z.string().trim().min(1).max(400),
+        options: z.array(z.string().trim().min(1).max(200)).min(2).max(4),
+        answer: z.number().int().min(0).max(3).nullish(),
+      }),
+    )
+    .min(1)
+    .max(30),
+});
+
+/** POST — создать живой опрос (только преподаватель). */
+export async function POST(req: Request) {
+  const session = await getSession();
+  if (!session) return NextResponse.json({ error: "unauthorized" }, { status: 401 });
+  const user = sessionToUser(session);
+  if (user.role !== "teacher") return NextResponse.json({ error: "teacher_only" }, { status: 403 });
+  const parsed = Body.safeParse(await req.json().catch(() => null));
+  if (!parsed.success) return NextResponse.json({ error: "bad_request" }, { status: 400 });
+  const questions = parsed.data.questions.map((q) => ({ ...q, answer: typeof q.answer === "number" && q.answer < q.options.length ? q.answer : null }));
+  const p = createPoll(user.id, parsed.data.title, questions);
+  return NextResponse.json(hostView(p), { headers: { "Cache-Control": "no-store" } });
+}

@@ -1,7 +1,8 @@
 "use client";
 
 import { motion } from "framer-motion";
-import { ArrowLeft, Calculator, Info, LoaderCircle, Target, TriangleAlert } from "lucide-react";
+import { ArrowLeft, Calculator, Info, LoaderCircle, Target, TrendingUp, TriangleAlert } from "lucide-react";
+import { forecastGrade, type CourseContext } from "@/lib/forecast";
 import Link from "next/link";
 import { useEffect, useMemo, useState } from "react";
 import { Brand } from "@/components/brand";
@@ -71,11 +72,16 @@ function GpaTile({ label, hint, value, accent }: { label: string; hint: string; 
 export function GpaCalculator() {
   const { t, fmt } = useI18n();
   const [rows, setRows] = useState<Row[] | null>(null);
+  const [context, setContext] = useState<Record<string, CourseContext>>({});
   const [error, setError] = useState(false);
 
   useEffect(() => {
     fetch("/api/grades", { cache: "no-store" })
       .then((r) => (r.ok ? r.json() : Promise.reject()))
+      .then((d: { items: GradeRecord[]; context?: Record<string, CourseContext> }) => {
+        setContext(d.context ?? {});
+        return d;
+      })
       .then((d: { items: GradeRecord[] }) =>
         setRows(
           d.items.map((g) => {
@@ -112,10 +118,21 @@ export function GpaCalculator() {
             : need.kind === "impossible"
               ? need.bestScore
               : finalScore(adm, need.exam);
-        return { adm, target, need, final };
+        // прогноз «если всё пойдёт так же» — по введённым РК, пропускам и заданиям предмета
+        const ctx = context[r.courseName] ?? { absences: 0, held: 0, submitted: 0, pending: 0, overdue: 0 };
+        const forecast = forecastGrade({ ...ctx, rk1: num(r.rk1), rk2: num(r.rk2) });
+        return { adm, target, need, final, forecast };
       }),
-    [rows],
+    [rows, context],
   );
+
+  const trendGpa = useMemo(() => {
+    const items = (rows ?? [])
+      .map((r, i) => ({ credits: r.credits, f: computed[i]?.forecast }))
+      .filter((x) => x.f)
+      .map((x) => ({ credits: x.credits, gpa: x.f!.letter.gpa }));
+    return weightedGpa(items);
+  }, [rows, computed]);
 
   const currentGpa = useMemo(() => {
     const items = (rows ?? [])
@@ -172,8 +189,9 @@ export function GpaCalculator() {
           <p className="mt-10 text-slate-500">{t.gpa.empty}</p>
         ) : (
           <>
-            <div className="mt-7 grid grid-cols-2 gap-3">
+            <div className="mt-7 grid grid-cols-1 gap-3 sm:grid-cols-3">
               <GpaTile label={t.gpa.current} hint={t.gpa.currentHint} value={currentGpa} />
+              <GpaTile label={t.gpa.trend} hint={t.gpa.trendHint} value={trendGpa} />
               <GpaTile label={t.gpa.forecast} hint={t.gpa.forecastHint} value={forecastGpa} accent />
             </div>
 
@@ -272,6 +290,30 @@ export function GpaCalculator() {
                         </span>
                       ) : null}
                     </div>
+
+                    {c.forecast ? (
+                      <div className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1.5 px-1 text-[12.5px]">
+                        <span className="inline-flex items-center gap-1.5 font-medium text-slate-600 dark:text-slate-300">
+                          <TrendingUp className="h-3.5 w-3.5 text-indigo-500" />
+                          {t.gpa.ifSame}:
+                          <span className="font-mono font-semibold tabular-nums text-slate-900 dark:text-white">{c.forecast.final}</span>
+                          <span className={`inline-flex h-5 min-w-7 items-center justify-center rounded bg-gradient-to-br px-1 text-[11px] font-bold text-white ${tone(c.forecast.letter.letter)}`}>
+                            {c.forecast.letter.letter}
+                          </span>
+                        </span>
+                        {c.forecast.factors.map((f) => (
+                          <span
+                            key={f.key}
+                            className={`rounded-md px-1.5 py-0.5 font-medium ${
+                              f.points >= 0 ? "bg-emerald-50 text-emerald-700 dark:bg-emerald-500/10 dark:text-emerald-300" : "bg-red-50 text-red-700 dark:bg-red-500/10 dark:text-red-300"
+                            }`}
+                          >
+                            {t.gpa.factors[f.key]} {f.points > 0 ? "+" : ""}
+                            {f.points}
+                          </span>
+                        ))}
+                      </div>
+                    ) : null}
                   </motion.li>
                 );
               })}

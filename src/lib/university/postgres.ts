@@ -14,6 +14,8 @@ import { buildAttendanceSummary, letterFromScore, semesterSummary } from "./atte
 import { weekdayOf, weekParity } from "./time";
 import type {
   Assignment,
+  HeatCell,
+  StudentOutlookInput,
   AttendanceRecord,
   AttendanceSummary,
   CampusUser,
@@ -180,6 +182,73 @@ export class PostgresProvider implements UniversityProvider {
         maxAbsences: r.max_absences === null ? null : Number(r.max_absences),
       }),
     );
+  }
+
+  /** Аналитика преподавателя: посещаемость по слотам его расписания + студенты его групп и дисциплин. */
+  async getTeacherAnalytics(teacher: CampusUser): Promise<{ cells: HeatCell[]; students: StudentOutlookInput[] }> {
+    if (teacher.role !== "teacher") return { cells: [], students: [] };
+    const cellRows = await this.q<{ group_code: string; course_name: string; weekday: number; period: number; rate: string; lessons: number }>(
+      `WITH my AS (
+         SELECT DISTINCT group_code, course_name, weekday, period FROM ${this.s}.schedule WHERE lower(teacher_email) = lower($1)
+       )
+       SELECT m.group_code, m.course_name, m.weekday, m.period,
+              ROUND(100.0 * COUNT(*) FILTER (WHERE a.status IN ('present', 'late')) / NULLIF(COUNT(*), 0), 1) AS rate,
+              COUNT(DISTINCT a.lesson_date)::int AS lessons
+         FROM ${this.s}.attendance a
+         JOIN ${this.s}.users u ON u.id::text = a.user_id::text
+         JOIN my m ON m.group_code = u.group_code AND m.course_name = a.course_name
+                  AND m.weekday = EXTRACT(ISODOW FROM a.lesson_date)::int
+        GROUP BY m.group_code, m.course_name, m.weekday, m.period`,
+      [teacher.email],
+    );
+    const studentRowsDb = await this.q<{
+      full_name: string;
+      group_code: string;
+      course_name: string;
+      rk1: number | null;
+      rk2: number | null;
+      held: number;
+      absences: number;
+      unexcused: number;
+    }>(
+      `WITH my AS (
+         SELECT DISTINCT group_code, course_name FROM ${this.s}.schedule WHERE lower(teacher_email) = lower($1)
+       ), st AS (
+         SELECT u.id::text AS id, u.full_name, u.group_code, m.course_name
+           FROM ${this.s}.users u JOIN my m ON m.group_code = u.group_code
+          WHERE u.role = 'student' AND u.is_active
+       )
+       SELECT st.full_name, st.group_code, st.course_name, g.rk1, g.rk2,
+              (SELECT COUNT(*) FROM ${this.s}.attendance a WHERE a.user_id::text = st.id AND a.course_name = st.course_name)::int AS held,
+              (SELECT COUNT(*) FROM ${this.s}.attendance a WHERE a.user_id::text = st.id AND a.course_name = st.course_name AND a.status IN ('absent', 'excused'))::int AS absences,
+              (SELECT COUNT(*) FROM ${this.s}.attendance a WHERE a.user_id::text = st.id AND a.status = 'absent')::int AS unexcused
+         FROM st
+         LEFT JOIN ${this.s}.grades g ON g.user_id::text = st.id AND g.course_name = st.course_name
+        LIMIT 500`,
+      [teacher.email],
+    );
+    return {
+      cells: cellRows.map((r) => ({
+        groupCode: r.group_code,
+        courseName: r.course_name,
+        weekday: Number(r.weekday),
+        period: Number(r.period),
+        rate: Number(r.rate ?? 0),
+        lessons: Number(r.lessons),
+      })),
+      students: studentRowsDb.map((r) => ({
+        studentName: r.full_name,
+        groupCode: r.group_code,
+        courseName: r.course_name,
+        rk1: r.rk1 === null ? null : Number(r.rk1),
+        rk2: r.rk2 === null ? null : Number(r.rk2),
+        absences: Number(r.absences),
+        held: Number(r.held),
+        semesterUnexcused: Number(r.unexcused),
+        submitted: 0, // в контракте БД задания не привязаны к студенту
+        overdue: 0,
+      })),
+    };
   }
 
   /** Учебные дни подряд без пропусков — после последнего дня с отметкой 'absent'. */

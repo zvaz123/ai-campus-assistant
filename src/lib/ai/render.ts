@@ -298,6 +298,40 @@ function gradesText(items: GradeRecord[], focus: GradeRecord | null, locale: Loc
   } as L)[locale];
 }
 
+type TrendInfo = { final: number; letter: string; factors: { key: string; points: number }[] };
+
+const FACTOR: Record<string, L> = {
+  attendance: { ru: "посещаемость", kk: "қатысу", en: "attendance" },
+  assignments: { ru: "задания", kk: "тапсырмалар", en: "assignments" },
+  overdue: { ru: "просрочки", kk: "мерзімі өткендер", en: "overdue work" },
+  exam_gap: { ru: "экзамен обычно ниже РК", kk: "емтихан әдетте АБ-дан төмен", en: "exams are usually lower than RK" },
+};
+
+/** «Если всё пойдёт так же» — прогноз итога по предмету или GPA по всем. */
+function trendText(focus: GradeRecord | null, trend: Record<string, TrendInfo | null>, gpa: number | null, locale: Locale): string {
+  if (focus) {
+    const tr = trend[focus.courseName];
+    if (!tr) return "";
+    const neg = tr.factors.filter((x) => x.points < 0 && x.key !== "exam_gap").map((x) => `${FACTOR[x.key]?.[locale] ?? x.key} ${x.points}`);
+    const pos = tr.factors.filter((x) => x.points > 0).map((x) => `${FACTOR[x.key]?.[locale] ?? x.key} +${x.points}`);
+    const why = [...neg, ...pos].join(", ");
+    return ({
+      ru: `\n\n📉 Если всё пойдёт так же, итог ≈ **${tr.final} (${tr.letter})**${why ? ` — влияют: ${why}` : ""}. Это прогноз, а не приговор: больше посещай и сдавай задания вовремя — и он вырастет.`,
+      kk: `\n\n📉 Бәрі осылай жүрсе, қорытынды ≈ **${tr.final} (${tr.letter})**${why ? ` — әсер етеді: ${why}` : ""}. Бұл тек болжам: сабаққа жиі қатысып, тапсырмаларды уақытында тапсырсаң — ол өседі.`,
+      en: `\n\n📉 If things continue as now, the final grade is ≈ **${tr.final} (${tr.letter})**${why ? ` — factors: ${why}` : ""}. It's a forecast, not a verdict: attend more and submit on time to raise it.`,
+    } as L)[locale];
+  }
+  if (gpa === null) return "";
+  const weak = Object.entries(trend)
+    .filter(([, v]) => v && v.final < 65)
+    .map(([c, v]) => `«${c}» (${v!.letter})`);
+  return ({
+    ru: `\n\n📉 Если всё пойдёт так же, GPA за семестр ≈ **${gpa.toFixed(2)}**.${weak.length ? ` Под угрозой: ${weak.join(", ")}.` : ""}`,
+    kk: `\n\n📉 Бәрі осылай жүрсе, семестрлік GPA ≈ **${gpa.toFixed(2)}**.${weak.length ? ` Қауіпте: ${weak.join(", ")}.` : ""}`,
+    en: `\n\n📉 If things continue as now, your semester GPA is ≈ **${gpa.toFixed(2)}**.${weak.length ? ` At risk: ${weak.join(", ")}.` : ""}`,
+  } as L)[locale];
+}
+
 /** Прогноз: сколько нужно на экзамене для A / B / C / D (итог = 0,6 × РД + 0,4 × экзамен). */
 function examForecastText(g: GradeRecord, locale: Locale): string {
   const adm = admissionRating(g.rk1, g.rk2);
@@ -424,7 +458,9 @@ export function renderData(intent: Intent, data: DataResult, user: CampusUser, l
     }
     case "grades": {
       const card = data.cards.find((c) => c.type === "grades");
-      return gradesText(card && card.type === "grades" ? card.items : [], (f.focus as GradeRecord) ?? null, locale);
+      const focusG = (f.focus as GradeRecord) ?? null;
+      const trend = (f.trend as Record<string, TrendInfo | null>) ?? {};
+      return `${gradesText(card && card.type === "grades" ? card.items : [], focusG, locale)}${trendText(focusG, trend, f.trendGpa as number | null, locale)}`;
     }
     case "schedule":
       return scheduleText(String(f.date), (f.lessons as Lesson[]) ?? [], locale, user.role);

@@ -4,7 +4,8 @@
  * LLM не формирует запросы к БД — это исключает SQL-инъекции и утечки чужих данных.
  */
 import { config } from "@/lib/config";
-import { admissionRating, examNeeded, SCALE } from "@/lib/grading";
+import { admissionRating, examNeeded, letterFor, SCALE, weightedGpa } from "@/lib/grading";
+import { courseContexts, forecastGrade } from "@/lib/forecast";
 import { semesterSummary } from "@/lib/university/attendance-math";
 import type { Locale } from "@/lib/i18n/locales";
 import { buildPlan } from "@/lib/planner";
@@ -113,19 +114,36 @@ export async function fetchData(
 
     case "grades": {
       if (user.role !== "student") return { ...EMPTY, studentOnly: true, detail: "student_only" };
-      const items = await provider.getGrades(user);
+      const [items, attendance, assignments] = await Promise.all([
+        provider.getGrades(user),
+        provider.getAttendance(user).catch(() => []),
+        provider.getAssignments(user).catch(() => []),
+      ]);
       const focus = course ? items.find((i) => i.courseName === course) ?? null : null;
       const sorted = focus ? [focus, ...items.filter((i) => i !== focus)] : items;
       // прогноз экзамена для выбранной дисциплины: сколько нужно на A / B / C / D
       const adm = focus ? admissionRating(focus.rk1, focus.rk2) : null;
       const examForecast =
         adm === null ? undefined : ["A", "B", "C", "D"].map((l) => ({ letter: l, ...examNeeded(adm, SCALE.find((s) => s.letter === l)!) }));
+      // прогноз итога «если всё пойдёт так же» (РК1 + посещаемость + задания)
+      const ctx = courseContexts(attendance, assignments);
+      const trend = Object.fromEntries(
+        items.map((g) => {
+          const f = forecastGrade({ ...(ctx[g.courseName] ?? { absences: 0, held: 0, submitted: 0, pending: 0, overdue: 0 }), rk1: g.rk1, rk2: g.rk2 });
+          return [g.courseName, f ? { final: f.final, letter: f.letter.letter, factors: f.factors } : null];
+        }),
+      );
+      const trendGpa = weightedGpa(
+        items.filter((g) => trend[g.courseName]).map((g) => ({ gpa: letterFor(trend[g.courseName]!.final).gpa, credits: g.credits })),
+      );
       return {
         facts: {
           rules:
-            "admission = (RK1 + RK2) / 2 (if RK2 is missing it is assumed equal to RK1); exam admission needs admission >= 50; final = 0.6 × admission + 0.4 × exam; the exam itself must be >= 50. examForecast gives the exam score needed for each letter (kind=need → exam, impossible → out of reach, not_admitted).",
+            "admission = (RK1 + RK2) / 2 (if RK2 is missing it is assumed equal to RK1); exam admission needs admission >= 50; final = 0.6 × admission + 0.4 × exam; the exam itself must be >= 50. examForecast gives the exam score needed for each letter (kind=need → exam, impossible → out of reach, not_admitted). trend = forecast of the final grade if things continue as now (attendance and assignments affect RK2 and the exam); factors are points added/removed; say it is an estimate.",
           focus,
           examForecast,
+          trend: focus ? { [focus.courseName]: trend[focus.courseName] } : trend,
+          trendGpa,
           items: focus ? undefined : items,
         },
         cards: items.length ? [{ type: "grades", items: sorted, focus: focus?.courseName ?? null }] : [],

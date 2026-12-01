@@ -1,7 +1,7 @@
 "use client";
 
 import { AnimatePresence, motion } from "framer-motion";
-import { ArrowLeft, Check, Copy, Download, FileUp, LoaderCircle, Printer, Sparkles, Wand2, X } from "lucide-react";
+import { ArrowLeft, Check, Copy, Download, FileUp, LoaderCircle, Presentation, Printer, Sparkles, Wand2, X } from "lucide-react";
 import Link from "next/link";
 import { useRef, useState } from "react";
 import { Brand } from "@/components/brand";
@@ -221,6 +221,20 @@ export function QuizGenerator() {
               <div className="mb-4 flex flex-wrap items-center justify-between gap-2 print:hidden">
                 <h2 className="text-lg font-bold">{fmt(t.quiz.ready, { n: questions.length })}</h2>
                 <div className="flex flex-wrap gap-2">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      try {
+                        sessionStorage.setItem("campus_live_import", JSON.stringify({ title: topic, questions }));
+                      } catch {
+                        /* ignore */
+                      }
+                      location.href = "/live";
+                    }}
+                    className="inline-flex h-9 items-center gap-1.5 rounded-lg bg-gradient-to-r from-rose-500 via-amber-500 to-emerald-500 px-3 text-sm font-semibold text-white shadow"
+                  >
+                    <Presentation className="h-4 w-4" /> {t.live.launch}
+                  </button>
                   <button type="button" onClick={() => setShowAnswers((v) => !v)} className="inline-flex h-9 items-center gap-1.5 rounded-lg border border-slate-200 px-3 text-sm font-medium hover:bg-slate-50 dark:border-white/10 dark:hover:bg-white/5">
                     <Check className="h-4 w-4" /> {showAnswers ? t.quiz.hideAnswers : t.quiz.showAnswers}
                   </button>

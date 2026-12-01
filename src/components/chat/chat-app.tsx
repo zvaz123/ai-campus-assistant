@@ -1,7 +1,7 @@
 "use client";
 
 import { AnimatePresence, motion } from "framer-motion";
-import { ArrowRight, Calculator, CalendarDays, CornerDownRight, Menu, QrCode, Sparkles, SquarePen, Trophy, Wand2 } from "lucide-react";
+import { ArrowRight, BarChart3, Calculator, CalendarDays, CornerDownRight, Menu, Presentation, QrCode, Sparkles, SquarePen, Trophy, Wand2 } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useRef, useState } from "react";
@@ -683,6 +683,8 @@ function Welcome({
             ]
           : [
               { href: "/attendance", icon: QrCode, title: t.qr.menu, desc: t.qr.menuDesc, tone: "from-indigo-600 via-indigo-500 to-mint-500" },
+              { href: "/live", icon: Presentation, title: t.live.menu, desc: t.live.menuDesc, tone: "from-rose-500 via-amber-500 to-emerald-500" },
+              { href: "/analytics", icon: BarChart3, title: t.analytics.menu, desc: t.analytics.menuDesc, tone: "from-rose-500 via-orange-500 to-amber-500" },
               { href: "/quiz-gen", icon: Wand2, title: t.quiz.menu, desc: t.quiz.menuDesc, tone: "from-fuchsia-500 via-violet-600 to-indigo-600" },
             ]
         ).map(({ href, icon: Icon, title, desc, tone }, i) => (
