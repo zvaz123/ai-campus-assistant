@@ -7,6 +7,8 @@ import QRCode from "qrcode";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Brand } from "@/components/brand";
 import { ThemeToggle } from "@/components/theme-toggle";
+import { LangPicker } from "@/components/lang-picker";
+import { isLocale, type Locale } from "@/lib/i18n/locales";
 import { useI18n } from "@/lib/i18n/provider";
 import { Countdown, useDeadline } from "./countdown";
 import { DEFAULT_TIME, LETTERS, OPTION_STYLE, TIME_CHOICES } from "./options";
@@ -51,8 +53,9 @@ function Qr({ value, size = 220 }: { value: string; size?: number }) {
   return <div style={{ width: size, height: size }} className="[&>svg]:h-full [&>svg]:w-full" dangerouslySetInnerHTML={{ __html: svg }} />;
 }
 
-function Editor({ onStart, busy }: { onStart: (title: string, qs: DraftQ[], strict: boolean) => void; busy: boolean }) {
-  const { t } = useI18n();
+function Editor({ onStart, busy }: { onStart: (title: string, qs: DraftQ[], strict: boolean, lang: Locale) => void; busy: boolean }) {
+  const { t, locale } = useI18n();
+  const [lang, setLang] = useState<Locale>(locale);
   const [title, setTitle] = useState("");
   const [qs, setQs] = useState<DraftQ[]>([emptyQ()]);
   const [imported, setImported] = useState(false);
@@ -65,10 +68,11 @@ function Editor({ onStart, busy }: { onStart: (title: string, qs: DraftQ[], stri
       const raw = sessionStorage.getItem(IMPORT_KEY);
       if (!raw) return;
       sessionStorage.removeItem(IMPORT_KEY);
-      const d = JSON.parse(raw) as { title?: string; questions: { question: string; options: string[]; answer: number }[] };
+      const d = JSON.parse(raw) as { title?: string; lang?: string; questions: { question: string; options: string[]; answer: number }[] };
       if (Array.isArray(d.questions) && d.questions.length) {
         setTitle(d.title ?? "");
         setQs(d.questions.slice(0, 30).map((q) => ({ question: q.question, options: [...q.options, "", "", "", ""].slice(0, 4), answer: q.answer, time: DEFAULT_TIME })));
+        if (isLocale(d.lang)) setLang(d.lang);
         setImported(true);
       }
     } catch {
@@ -93,11 +97,16 @@ function Editor({ onStart, busy }: { onStart: (title: string, qs: DraftQ[], stri
 
       {imported ? <p className="mt-5 rounded-xl bg-violet-50 px-3 py-2 text-sm font-medium text-violet-700 dark:bg-violet-500/10 dark:text-violet-300">{t.live.imported}</p> : null}
 
+      <div className="mt-6 flex flex-wrap items-center gap-2">
+        <LangPicker value={lang} onChange={setLang} label={t.live.lang} />
+        <span className="text-[12.5px] text-slate-500 dark:text-slate-400">{t.live.langHint}</span>
+      </div>
+
       <input
         value={title}
         onChange={(e) => setTitle(e.target.value.slice(0, 120))}
         placeholder={t.live.titlePlaceholder}
-        className="mt-6 h-12 w-full rounded-xl border border-slate-200 bg-white px-4 text-[16px] font-semibold outline-none focus:border-indigo-500 focus:ring-4 focus:ring-indigo-500/15 dark:border-white/10 dark:bg-slate-900"
+        className="mt-3 h-12 w-full rounded-xl border border-slate-200 bg-white px-4 text-[16px] font-semibold outline-none focus:border-indigo-500 focus:ring-4 focus:ring-indigo-500/15 dark:border-white/10 dark:bg-slate-900"
       />
 
       <ol className="mt-4 space-y-3">
@@ -188,7 +197,7 @@ function Editor({ onStart, busy }: { onStart: (title: string, qs: DraftQ[], stri
         <button type="button" onClick={() => setQs((l) => [...l, emptyQ(l[l.length - 1]?.time ?? DEFAULT_TIME)])} className="inline-flex h-11 items-center gap-2 rounded-xl border border-slate-200 px-4 text-sm font-semibold hover:bg-slate-50 dark:border-white/10 dark:hover:bg-white/5">
           <Plus className="h-4 w-4" /> {t.live.addQuestion}
         </button>
-        <Link href="/quiz-gen" className="inline-flex h-11 items-center gap-2 rounded-xl border border-violet-200 px-4 text-sm font-semibold text-violet-700 hover:bg-violet-50 dark:border-violet-400/30 dark:text-violet-300 dark:hover:bg-violet-500/10">
+        <Link href={`/quiz-gen?lang=${lang}`} className="inline-flex h-11 items-center gap-2 rounded-xl border border-violet-200 px-4 text-sm font-semibold text-violet-700 hover:bg-violet-50 dark:border-violet-400/30 dark:text-violet-300 dark:hover:bg-violet-500/10">
           ✨ {t.live.fromAi}
         </Link>
         <button
@@ -202,6 +211,7 @@ function Editor({ onStart, busy }: { onStart: (title: string, qs: DraftQ[], stri
                 return { question: q.question.trim(), options: opts, answer: q.answer !== null && q.answer < opts.length && q.options[q.answer]?.trim() ? q.answer : null, time: q.time };
               }),
               strict,
+              lang,
             )
           }
           className="ml-auto inline-flex h-11 items-center gap-2 rounded-xl bg-gradient-to-r from-indigo-500 to-indigo-700 px-5 text-sm font-semibold text-white shadow-md shadow-indigo-600/30 disabled:opacity-50"
@@ -444,11 +454,11 @@ export function LiveHost() {
   const [boardFor, setBoardFor] = useState<number | null>(null);
   const autoRevealed = useRef(-1);
 
-  async function start(title: string, questions: DraftQ[], strict: boolean) {
+  async function start(title: string, questions: DraftQ[], strict: boolean, lang: Locale) {
     setBusy(true);
     setError(false);
     try {
-      const res = await fetch("/api/poll", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ title, questions, strict }) });
+      const res = await fetch("/api/poll", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ title, questions, strict, lang }) });
       if (!res.ok) throw new Error();
       setView(await res.json());
     } catch {

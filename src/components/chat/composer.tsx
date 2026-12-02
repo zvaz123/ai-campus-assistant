@@ -6,6 +6,7 @@ import { forwardRef, useEffect, useImperativeHandle, useRef, useState } from "re
 import { useI18n } from "@/lib/i18n/provider";
 import { MAX_PDF_MB, prepareFile } from "@/components/files";
 import type { AttachmentMeta, AttachmentPayload } from "./types";
+import { LOCALE_NAMES, LOCALE_SHORT, LOCALES, isLocale, type Locale } from "@/lib/i18n/locales";
 import { useVoice } from "./use-voice";
 
 export interface ComposerHandle {
@@ -18,6 +19,7 @@ export interface SendOptions {
 }
 
 const MAX_LEN = 1000;
+const VOICE_LANG_KEY = "campus_voice_lang";
 
 export const Composer = forwardRef<ComposerHandle, { onSend: (text: string, opts?: SendOptions) => void; onStop?: () => void; busy: boolean }>(
   function Composer({ onSend, onStop, busy }, ref) {
@@ -31,9 +33,29 @@ export const Composer = forwardRef<ComposerHandle, { onSend: (text: string, opts
 
     useImperativeHandle(ref, () => ({ focus: () => area.current?.focus() }), []);
 
+    // Язык голосового ввода — свой, не зависит от языка интерфейса (по умолчанию совпадает)
+    const [voiceLang, setVoiceLang] = useState<Locale>(locale);
+    useEffect(() => {
+      try {
+        const saved = localStorage.getItem(VOICE_LANG_KEY);
+        if (isLocale(saved)) setVoiceLang(saved);
+      } catch {
+        /* ignore */
+      }
+    }, []);
+    const nextVoiceLang = () => {
+      const l = LOCALES[(LOCALES.indexOf(voiceLang) + 1) % LOCALES.length];
+      setVoiceLang(l);
+      try {
+        localStorage.setItem(VOICE_LANG_KEY, l);
+      } catch {
+        /* ignore */
+      }
+    };
+
     // Голос: промежуточный текст видно в поле, итоговая фраза сразу отправляется
     const voice = useVoice({
-      locale,
+      locale: voiceLang,
       onInterim: (text) => setValue(text.slice(0, MAX_LEN)),
       onFinal: (text) => {
         if (busy) {
@@ -209,6 +231,18 @@ export const Composer = forwardRef<ComposerHandle, { onSend: (text: string, opts
               enterKeyHint="send"
             />
 
+            {voice.supported && !busy ? (
+              <button
+                type="button"
+                onClick={nextVoiceLang}
+                disabled={voice.listening}
+                aria-label={`${t.chat.voiceLang}: ${LOCALE_NAMES[voiceLang]}`}
+                title={`${t.chat.voiceLang}: ${LOCALE_NAMES[voiceLang]}`}
+                className="mb-1.5 h-8 shrink-0 self-end rounded-lg px-1.5 text-[11px] font-bold tracking-wide text-slate-500 transition hover:bg-slate-100 hover:text-indigo-600 disabled:opacity-40 dark:text-slate-400 dark:hover:bg-white/5 dark:hover:text-indigo-300"
+              >
+                {LOCALE_SHORT[voiceLang]}
+              </button>
+            ) : null}
             {voice.supported && !busy ? (
               <button
                 type="button"

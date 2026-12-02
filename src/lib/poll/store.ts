@@ -1,6 +1,7 @@
 import "server-only";
 import { randomBytes, randomInt } from "node:crypto";
 import { DEFAULT_TIME } from "@/components/poll/options";
+import type { Locale } from "@/lib/i18n/locales";
 import { kv } from "@/lib/kv";
 
 /**
@@ -43,6 +44,8 @@ export interface Poll {
   startedAt?: number | null;
   /** строгий режим: ушёл со страницы во время вопроса — ответ на него не засчитывается */
   strict?: boolean;
+  /** язык вопросов — на нём же интерфейс у участников */
+  lang?: Locale;
 }
 
 type Participant = { name: string; device: string };
@@ -74,13 +77,13 @@ function remainingMs(p: Poll, now = Date.now()): number {
   return Math.max(0, p.startedAt + timeOf(p.questions[p.current]) * 1000 - now);
 }
 
-export async function createPoll(teacherId: string, title: string, questions: PollQuestion[], strict: boolean): Promise<Poll> {
+export async function createPoll(teacherId: string, title: string, questions: PollQuestion[], strict: boolean, lang?: Locale): Promise<Poll> {
   let code = "";
   for (let i = 0; i < 10; i++) {
     code = String(randomInt(100000, 999999));
     if (!(await kv.get(K.poll(code)))) break;
   }
-  const p: Poll = { code, teacherId, title, questions, current: -1, revealed: false, finished: false, createdAt: Date.now(), startedAt: null, strict };
+  const p: Poll = { code, teacherId, title, questions, current: -1, revealed: false, finished: false, createdAt: Date.now(), startedAt: null, strict, lang };
   await kv.set(K.poll(code), p, TTL);
   return p;
 }
@@ -164,6 +167,7 @@ export async function hostView(p: Poll) {
     revealed: p.revealed,
     finished: p.finished,
     strict: Boolean(p.strict),
+    lang: p.lang ?? null,
     graded,
     participants: Object.values(people).map((x) => x.name),
     question: q ? { question: q.question, options: q.options, answer: q.answer ?? null, time: timeOf(q) } : null,
@@ -231,6 +235,7 @@ export async function playerView(p: Poll, pid: string | null) {
     revealed: p.revealed,
     finished: p.finished,
     strict: Boolean(p.strict),
+    lang: p.lang ?? null,
     joined: Boolean(me),
     name: me?.name ?? null,
     question: q ? { question: q.question, options: q.options, answer: p.revealed ? (q.answer ?? null) : null, time: timeOf(q) } : null,

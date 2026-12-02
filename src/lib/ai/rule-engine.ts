@@ -5,6 +5,7 @@
  */
 import type { Locale } from "@/lib/i18n/locales";
 import type { CampusUser, UniversityProvider } from "@/lib/university/types";
+import { dataSource } from "./data-source";
 import { fetchData } from "./data-tools";
 import { classifyRules, isThanks } from "./nlu-rules";
 import { isConfidentHit, searchKnowledge, type SearchHit } from "./rag";
@@ -24,7 +25,7 @@ export function faqAnswer(hit: SearchHit, locale: Locale): string {
 }
 
 export function toSources(hits: SearchHit[]): Source[] {
-  return hits.map((h, i) => ({ n: i + 1, title: h.chunk.docTitle, heading: h.chunk.heading, source: h.chunk.source }));
+  return hits.map((h, i) => ({ n: i + 1, title: h.chunk.docTitle, heading: h.chunk.heading, source: h.chunk.source, kind: "doc" as const, section: h.chunk.section }));
 }
 
 export async function runRuleEngine(ctx: EngineContext, user: CampusUser, provider: UniversityProvider): Promise<AssistantResponse> {
@@ -59,6 +60,8 @@ export async function runRuleEngine(ctx: EngineContext, user: CampusUser, provid
     t = performance.now();
     reply = renderData(nlu.intent, data, user, ctx.locale);
     cards = data.cards;
+    const src = dataSource(nlu.intent, data, ctx.locale, 1);
+    if (src) sources = [src];
     trace.push({ key: "template", status: "ok", ms: ms(t), detail: `template:${nlu.intent}.${ctx.locale}` });
   } else if (nlu.intent === "greeting" || nlu.intent === "help") {
     reply =

@@ -332,7 +332,7 @@ function trendText(focus: GradeRecord | null, trend: Record<string, TrendInfo | 
   } as L)[locale];
 }
 
-/** Прогноз: сколько нужно на экзамене для A / B / C / D (итог = 0,6 × РД + 0,4 × экзамен). */
+/** Прогноз: сколько нужно на экзамене для A / B / C / D (итог = 0,5 × РД + 0,5 × экзамен). */
 function examForecastText(g: GradeRecord, locale: Locale): string {
   const adm = admissionRating(g.rk1, g.rk2);
   if (adm === null) return "";

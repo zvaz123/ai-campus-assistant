@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { z } from "zod";
+import { LOCALES } from "@/lib/i18n/locales";
 import { getSession, sessionToUser } from "@/lib/auth/server";
 import { createPoll, DEFAULT_TIME, hostView, TIME_CHOICES } from "@/lib/poll/store";
 
@@ -24,6 +25,7 @@ const Body = z.object({
     .min(1)
     .max(30),
   strict: z.boolean().default(true),
+  lang: z.enum(LOCALES).optional(),
 });
 
 /** POST — создать живой опрос (только преподаватель). */
@@ -35,6 +37,6 @@ export async function POST(req: Request) {
   const parsed = Body.safeParse(await req.json().catch(() => null));
   if (!parsed.success) return NextResponse.json({ error: "bad_request" }, { status: 400 });
   const questions = parsed.data.questions.map((q) => ({ ...q, answer: typeof q.answer === "number" && q.answer < q.options.length ? q.answer : null }));
-  const p = await createPoll(user.id, parsed.data.title, questions, parsed.data.strict);
+  const p = await createPoll(user.id, parsed.data.title, questions, parsed.data.strict, parsed.data.lang);
   return NextResponse.json(await hostView(p), { headers: { "Cache-Control": "no-store" } });
 }

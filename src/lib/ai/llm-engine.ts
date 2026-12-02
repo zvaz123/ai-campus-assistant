@@ -9,6 +9,7 @@ import type { Locale } from "@/lib/i18n/locales";
 import { config } from "@/lib/config";
 import { campusNow } from "@/lib/university/time";
 import type { CampusUser, UniversityProvider } from "@/lib/university/types";
+import { dataSource } from "./data-source";
 import { fetchData, type DataResult } from "./data-tools";
 import { generate, generateStream, isGeminiConfigured, parseJson, type GeminiContent, type GenerateOptions } from "./gemini";
 import { classifyRules, matchCourse } from "./nlu-rules";
@@ -261,7 +262,11 @@ export async function runLlmEngine(ctx: EngineContext, user: CampusUser, provide
     intent: nlu.intent,
     reply,
     cards: data.cards,
-    sources: toSources(hits),
+    sources: (() => {
+      const docs = toSources(hits);
+      const src = isData ? dataSource(nlu.intent, data, ctx.locale, docs.length + 1) : null;
+      return src ? [src, ...docs] : docs;
+    })(),
     trace,
     model,
     notice,

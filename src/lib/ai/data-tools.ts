@@ -139,7 +139,7 @@ export async function fetchData(
       return {
         facts: {
           rules:
-            "admission = (RK1 + RK2) / 2 (if RK2 is missing it is assumed equal to RK1); exam admission needs admission >= 50; final = 0.6 × admission + 0.4 × exam; the exam itself must be >= 50. examForecast gives the exam score needed for each letter (kind=need → exam, impossible → out of reach, not_admitted). trend = forecast of the final grade if things continue as now (attendance and assignments affect RK2 and the exam); factors are points added/removed; say it is an estimate.",
+            "admission = (RK1 + RK2) / 2 (if RK2 is missing it is assumed equal to RK1); exam admission needs admission >= 50; final = 0.5 × admission + 0.5 × exam; the exam itself must be >= 50. examForecast gives the exam score needed for each letter (kind=need → exam, impossible → out of reach, not_admitted). trend = forecast of the final grade if things continue as now (attendance and assignments affect RK2 and the exam); factors are points added/removed; say it is an estimate.",
           focus,
           examForecast,
           trend: focus ? { [focus.courseName]: trend[focus.courseName] } : trend,

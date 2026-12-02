@@ -77,6 +77,10 @@ export interface Source {
   title: string;
   heading: string;
   source: string;
+  /** "data" — ответ из данных университета (расписание, журнал), иначе — документ базы знаний */
+  kind?: "data" | "doc";
+  /** номер раздела в документе: «Регламент, разд. 4» */
+  section?: number | null;
 }
 
 export type TraceKey = "nlu" | "rules" | "data" | "rag" | "generation" | "template" | "verify";

@@ -20,6 +20,8 @@ export interface KnowledgeChunk {
   lang: Locale;
   category: string;
   tokens: string[];
+  /** Номер раздела в документе (1, 2, …); null — вводный текст до первого раздела. */
+  section: number | null;
   /** Токены заголовка и ключевых слов раздела — «сильные» поля. */
   fieldTokens: Set<string>;
 }
@@ -42,6 +44,7 @@ interface Index {
 let index: Index | null = null;
 
 function parseDoc(file: string, raw: string): KnowledgeChunk[] {
+  raw = raw.replace(/\r\n?/g, "\n"); // файлы с Windows-переводами строк (CRLF)
   const meta: Record<string, string> = {};
   let body = raw;
   const fm = raw.match(/^---\n([\s\S]*?)\n---\n?/);
@@ -55,6 +58,8 @@ function parseDoc(file: string, raw: string): KnowledgeChunk[] {
   const docTitle = meta.title ?? path.basename(file, ".md");
   const lang = (["kk", "ru", "en"].includes(meta.lang) ? meta.lang : "ru") as Locale;
   const keywords = meta.keywords ?? "";
+  // если текст начинается не с «## », первый фрагмент — вводный, без номера
+  const offset = /^\s*##\s/.test(body) ? 1 : 0;
   const sections = body.split(/^##\s+/m).map((s) => s.trim()).filter(Boolean);
   return sections.map((section, i) => {
     const [headingLine, ...rest] = section.split("\n");
@@ -74,6 +79,7 @@ function parseDoc(file: string, raw: string): KnowledgeChunk[] {
       id: `${path.basename(file, ".md")}#${i}`,
       docTitle,
       heading,
+      section: i + offset > 0 ? i + offset : null,
       text,
       source: meta.source ?? docTitle,
       lang,

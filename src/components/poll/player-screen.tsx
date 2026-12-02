@@ -4,6 +4,8 @@ import { AnimatePresence, motion } from "framer-motion";
 import { Check, EyeOff, LoaderCircle, PartyPopper, ShieldAlert, Trophy, X } from "lucide-react";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { BrandMark } from "@/components/brand";
+import { dictionaries } from "@/lib/i18n/dictionaries";
+import type { Locale } from "@/lib/i18n/locales";
 import { useI18n } from "@/lib/i18n/provider";
 import { Countdown, useDeadline } from "./countdown";
 import { OPTION_STYLE } from "./options";
@@ -19,6 +21,7 @@ interface PlayerView {
   revealed: boolean;
   finished: boolean;
   strict: boolean;
+  lang: Locale | null;
   joined: boolean;
   name: string | null;
   question: { question: string; options: string[]; answer: number | null; time: number } | null;
@@ -47,8 +50,10 @@ function deviceId(): string {
 }
 
 export function PollPlayer({ code }: { code: string }) {
-  const { t, fmt } = useI18n();
+  const { fmt, locale } = useI18n();
   const [view, setView] = useState<PlayerView | null>(null);
+  // интерфейс у участника — на языке вопросов опроса
+  const t = dictionaries[view?.lang ?? locale];
   const [notFound, setNotFound] = useState(false);
   const [pid, setPid] = useState<string | null>(null);
   const [name, setName] = useState("");

@@ -6,6 +6,7 @@ import {
   ChevronDown,
   CircleStop,
   Copy,
+  Database,
   FileText,
   Info,
   RefreshCw,
@@ -96,8 +97,11 @@ export function AssistantMessage({
 
   // Если ответ ссылается на источники [n] — показываем только процитированные.
   const cited = new Set(Array.from(r.reply.matchAll(/\[(\d+(?:\s*,\s*\d+)*)\]/g)).flatMap((m) => m[1].split(/\s*,\s*/).map(Number)));
-  const citedSources = r.sources.filter((s) => cited.has(s.n));
-  const sources = citedSources.length ? citedSources : r.sources;
+  // Источник «из данных» (расписание, журнал) показываем всегда — цитировать его не нужно.
+  const dataSources = r.sources.filter((s) => s.kind === "data");
+  const docSources = r.sources.filter((s) => s.kind !== "data");
+  const citedSources = docSources.filter((s) => cited.has(s.n));
+  const sources = [...dataSources, ...(citedSources.length ? citedSources : docSources)];
 
   return (
     <motion.div {...enter} className="flex gap-3">
@@ -126,7 +130,11 @@ export function AssistantMessage({
                   <span className="mt-px inline-flex h-4 min-w-4 shrink-0 items-center justify-center rounded bg-indigo-100 px-1 font-mono text-[10px] font-semibold text-indigo-700 dark:bg-indigo-500/20 dark:text-indigo-200">
                     {s.n}
                   </span>
-                  <FileText className="mt-px h-3.5 w-3.5 shrink-0 text-slate-400" aria-hidden />
+                  {s.kind === "data" ? (
+                    <Database className="mt-px h-3.5 w-3.5 shrink-0 text-emerald-500" aria-hidden />
+                  ) : (
+                    <FileText className="mt-px h-3.5 w-3.5 shrink-0 text-slate-400" aria-hidden />
+                  )}
                   <span className="min-w-0 text-slate-700 dark:text-slate-300">
                     {/^https?:\/\//.test(s.source) ? (
                       <a href={s.source} target="_blank" rel="noopener noreferrer" className="font-medium hover:text-indigo-600 hover:underline dark:hover:text-indigo-400">
@@ -135,7 +143,8 @@ export function AssistantMessage({
                     ) : (
                       <span className="font-medium">{s.title}</span>
                     )}
-                    {s.heading && s.heading !== s.title ? <span className="text-slate-500 dark:text-slate-400"> — {s.heading}</span> : null}
+                    {s.section ? <span className="text-slate-500 dark:text-slate-400">, {t.chat.section} {s.section}</span> : null}
+                    {s.heading && s.heading !== s.title ? <span className="text-slate-500 dark:text-slate-400">{s.kind === "data" ? " · " : " — "}{s.heading}</span> : null}
                   </span>
                 </li>
               ))}

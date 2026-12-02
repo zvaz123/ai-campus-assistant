@@ -3,11 +3,13 @@
 import { AnimatePresence, motion } from "framer-motion";
 import { ArrowLeft, Check, Copy, Download, FileUp, LoaderCircle, Presentation, Printer, Sparkles, Wand2, X } from "lucide-react";
 import Link from "next/link";
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Brand } from "@/components/brand";
 import type { AttachmentMeta, AttachmentPayload } from "@/components/chat/types";
 import { MAX_PDF_MB, prepareFile } from "@/components/files";
+import { LangPicker } from "@/components/lang-picker";
 import { ThemeToggle } from "@/components/theme-toggle";
+import { isLocale, type Locale } from "@/lib/i18n/locales";
 import { useI18n } from "@/lib/i18n/provider";
 
 interface Q {
@@ -32,6 +34,13 @@ export function QuizGenerator() {
   const [questions, setQuestions] = useState<Q[] | null>(null);
   const [showAnswers, setShowAnswers] = useState(true);
   const [copied, setCopied] = useState(false);
+  const [lang, setLang] = useState<Locale>(locale);
+
+  // язык из живого опроса: /quiz-gen?lang=kk
+  useEffect(() => {
+    const l = new URLSearchParams(location.search).get("lang");
+    if (isLocale(l)) setLang(l);
+  }, []);
   const picker = useRef<HTMLInputElement>(null);
 
   async function pick(f?: File) {
@@ -56,7 +65,7 @@ export function QuizGenerator() {
       const res = await fetch("/api/quiz-gen", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ count, difficulty, locale, topic: topic || undefined, text: text.trim() || undefined, attachment: file?.payload }),
+        body: JSON.stringify({ count, difficulty, locale: lang, topic: topic || undefined, text: text.trim() || undefined, attachment: file?.payload }),
       });
       const data = await res.json().catch(() => ({}));
       if (!res.ok) {
@@ -200,6 +209,7 @@ export function QuizGenerator() {
                 ))}
               </div>
             </div>
+            <LangPicker value={lang} onChange={setLang} label={t.quiz.lang} />
           </div>
 
           {error ? <p className="rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-700 dark:border-red-500/20 dark:bg-red-500/10 dark:text-red-300">{error}</p> : null}
@@ -225,7 +235,7 @@ export function QuizGenerator() {
                     type="button"
                     onClick={() => {
                       try {
-                        sessionStorage.setItem("campus_live_import", JSON.stringify({ title: topic, questions }));
+                        sessionStorage.setItem("campus_live_import", JSON.stringify({ title: topic, questions, lang }));
                       } catch {
                         /* ignore */
                       }
