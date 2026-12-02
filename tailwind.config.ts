@@ -70,6 +70,14 @@ const config: Config = {
           "0%, 100%": { opacity: "0.55", transform: "scale(1)" },
           "50%": { opacity: "0.9", transform: "scale(1.08)" },
         },
+        drift: {
+          "0%, 100%": { transform: "translateY(0) rotate(0deg)" },
+          "50%": { transform: "translateY(-14px) rotate(3deg)" },
+        },
+        sparkle: {
+          "0%, 100%": { opacity: "0", transform: "scale(0.4)" },
+          "50%": { opacity: "1", transform: "scale(1)" },
+        },
       },
       animation: {
         "pulse-dot": "pulse-dot 1.2s infinite ease-in-out",
@@ -79,6 +87,9 @@ const config: Config = {
         shimmer: "shimmer 2.4s linear infinite",
         "gradient-x": "gradient-x 6s ease infinite",
         "glow-pulse": "glow-pulse 4s ease-in-out infinite",
+        drift: "drift 10s ease-in-out infinite",
+        sparkle: "sparkle 3.6s ease-in-out infinite",
+        "spin-slower": "spin 90s linear infinite",
       },
     },
   },

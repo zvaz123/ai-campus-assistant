@@ -1,5 +1,6 @@
 "use client";
 
+import { CrystalScene } from "@/components/crystal-scene";
 import { AnimatePresence, motion } from "framer-motion";
 import { ArrowRight, BarChart3, Calculator, CalendarDays, CornerDownRight, Menu, Presentation, QrCode, Sparkles, SquarePen, Trophy, Wand2 } from "lucide-react";
 import Link from "next/link";
@@ -611,6 +612,7 @@ function Backdrop() {
       <div className="absolute -right-[10%] top-[10%] h-[420px] w-[420px] animate-aurora-slow rounded-full bg-sky-300/25 blur-[100px] dark:bg-sky-500/10" />
       <div className="absolute bottom-[-20%] left-[30%] h-[380px] w-[380px] animate-aurora rounded-full bg-mint-300/20 blur-[110px] dark:bg-mint-400/[0.07]" />
       <div className="bg-grid absolute inset-0" />
+      <CrystalScene />
     </div>
   );
 }
