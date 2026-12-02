@@ -61,12 +61,11 @@ import {
 import Link from "next/link";
 import { useEffect, useMemo, useState } from "react";
 import { Brand } from "@/components/brand";
+import { LanguageSwitcher } from "@/components/language-switcher";
 import { ThemeToggle } from "@/components/theme-toggle";
 import {
-  ADMISSION_DOCS,
   BUILDINGS,
   DORMITORIES,
-  ENT_INFO,
   fmtTenge,
   pairKey,
   PROGRAM_GROUPS,
@@ -77,6 +76,14 @@ import {
   type Program,
   type ProgramGroup,
 } from "@/lib/university/sku-data";
+import { ADMISSION_DICT, trArea, trSubject, type AdmissionDict } from "@/lib/i18n/admission";
+import { fmt } from "@/lib/i18n/dictionaries";
+import { useI18n } from "@/lib/i18n/provider";
+
+/** Словарь страницы на текущем языке интерфейса. */
+function useAdm(): AdmissionDict {
+  return ADMISSION_DICT[useI18n().locale];
+}
 
 type Chance = "grant" | "rural" | "paid" | "below" | null;
 
@@ -89,11 +96,11 @@ function chanceOf(g: ProgramGroup, score: number | null): Chance {
   return "below";
 }
 
-const CHANCE: Record<Exclude<Chance, null>, { label: string; cls: string }> = {
-  grant: { label: "Выше проходного на грант 2025", cls: "bg-emerald-100 text-emerald-800 dark:bg-emerald-500/15 dark:text-emerald-200" },
-  rural: { label: "Проходил бы по сельской квоте 2025", cls: "bg-teal-100 text-teal-800 dark:bg-teal-500/15 dark:text-teal-200" },
-  paid: { label: "Выше порога — можно на платное", cls: "bg-amber-100 text-amber-800 dark:bg-amber-500/15 dark:text-amber-200" },
-  below: { label: "Ниже порогового балла", cls: "bg-rose-100 text-rose-800 dark:bg-rose-500/15 dark:text-rose-200" },
+const CHANCE: Record<Exclude<Chance, null>, { cls: string }> = {
+  grant: { cls: "bg-emerald-100 text-emerald-800 dark:bg-emerald-500/15 dark:text-emerald-200" },
+  rural: { cls: "bg-teal-100 text-teal-800 dark:bg-teal-500/15 dark:text-teal-200" },
+  paid: { cls: "bg-amber-100 text-amber-800 dark:bg-amber-500/15 dark:text-amber-200" },
+  below: { cls: "bg-rose-100 text-rose-800 dark:bg-rose-500/15 dark:text-rose-200" },
 };
 
 /** Иконка профессии для каждой группы программ. */
@@ -123,14 +130,10 @@ const DEFAULT_STYLE = { grad: "from-indigo-500 to-mint-500", text: "text-indigo-
 
 /** Название без пометок (KZ), (IP) — они показываются отдельными значками. */
 const TAG_RE = /\s*\((KZ-US|KZ|IP)\)\s*$/;
-const TAG_HINT: Record<string, string> = {
-  "KZ-US": "Программа Международного кампуса СКУ — совместно с Университетом Аризоны (США). Стоимость 5 000 000 ₸ в год.",
-  KZ: "Отдельный вариант программы со стоимостью 2 500 000 ₸ в год. Что именно означает пометка, на сайте СКУ не расшифровано — уточните в приёмной комиссии.",
-  IP: "Пометка из каталога СКУ, обычная стоимость 671 550 ₸ в год. Расшифровка на сайте не дана — уточните в приёмной комиссии.",
-};
 
 /** Пометка (KZ / KZ-US / IP) с подсказкой по наведению или касанию. */
-function TagHint({ tag }: { tag: string }) {
+function TagHint({ tag }: { tag: "KZ-US" | "KZ" | "IP" }) {
+  const d = useAdm();
   const [open, setOpen] = useState(false);
   return (
     <span className="relative inline-flex" onMouseEnter={() => setOpen(true)} onMouseLeave={() => setOpen(false)}>
@@ -139,14 +142,14 @@ function TagHint({ tag }: { tag: string }) {
         onClick={() => setOpen(true)}
         onBlur={() => setOpen(false)}
         aria-expanded={open}
-        aria-label={`Что значит ${tag}`}
+        aria-label={fmt(d.tagWhat, { tag })}
         className="inline-flex items-center gap-1 rounded-md bg-slate-900/80 px-1.5 py-0.5 font-sans text-[11px] font-bold text-white dark:bg-white/15"
       >
         {tag} <Info className="h-3 w-3" />
       </button>
       {open ? (
         <span role="tooltip" className="absolute left-0 top-full z-20 mt-1.5 w-64 rounded-xl bg-slate-900 p-2.5 font-sans text-[12px] font-normal leading-snug text-white shadow-xl ring-1 ring-black/5 dark:bg-slate-700 dark:ring-white/20">
-          {TAG_HINT[tag]}
+          {d.tags[tag]}
         </span>
       ) : null}
     </span>
@@ -162,23 +165,15 @@ function sameName(a: string, b: string) {
 }
 
 /** Пояснение к странным на вид цифрам: 1–3 гранта по общему конкурсу → высокий балл. */
-function grantNote(g: ProgramGroup): string | null {
+function grantNote(g: ProgramGroup, d: AdmissionDict): string | null {
   if (!g.grant || g.grant[1] > 3) return null;
-  const n = g.grant[1];
-  const word = n === 1 ? "грант" : "гранта";
-  const quota = g.rural && g.rural[1] > n ? ` Основная часть грантов — по сельской квоте (${g.rural[1]}).` : "";
-  return `По общему конкурсу было всего ${n} ${word} — поэтому проходной балл высокий.${quota}`;
+  const quota = g.rural && g.rural[1] > g.grant[1] ? fmt(d.grantNoteQuota, { n: g.rural[1] }) : "";
+  return d.grantNote(g.grant[1]) + quota;
 }
 
-/** 1 место, 2 места, 5 мест. */
-function places(n: number): string {
-  const d = n % 10;
-  const dd = n % 100;
-  const w = d === 1 && dd !== 11 ? "место" : d >= 2 && d <= 4 && (dd < 12 || dd > 14) ? "места" : "мест";
-  return `${n} ${w}`;
-}
 
 function Stat({ label, value, sub }: { label: string; value?: number; sub?: string }) {
+  const d = useAdm();
   return (
     <div className={`rounded-xl p-2 text-center ${value ? "bg-slate-50 dark:bg-white/5" : "bg-transparent ring-1 ring-inset ring-slate-200/70 dark:ring-white/10"}`}>
       <dt className="text-[11px] text-slate-500">{label}</dt>
@@ -188,18 +183,20 @@ function Stat({ label, value, sub }: { label: string; value?: number; sub?: stri
           {sub ? <dd className="text-[11px] text-slate-400">{sub}</dd> : null}
         </>
       ) : (
-        <dd className="mt-1 text-[11px] text-slate-400">нет данных</dd>
+        <dd className="mt-1 text-[11px] text-slate-400">{d.noData}</dd>
       )}
     </div>
   );
 }
 
 function ProgramCard({ p, score, i, fav, onFav }: { p: Program; score: number | null; i: number; fav: boolean; onFav: () => void }) {
+  const d = useAdm();
   const g = PROGRAM_GROUPS[p.group];
   const chance = chanceOf(g, score);
+  const note = grantNote(g, d);
   const Icon = GROUP_ICON[g.code] ?? GraduationCap;
   const style = AREA_STYLE[p.area] ?? DEFAULT_STYLE;
-  const tag = p.name.match(TAG_RE)?.[1];
+  const tag = p.name.match(TAG_RE)?.[1] as "KZ-US" | "KZ" | "IP" | undefined;
   const title = p.name.replace(TAG_RE, "");
   return (
     <motion.li
@@ -223,8 +220,8 @@ function ProgramCard({ p, score, i, fav, onFav }: { p: Program; score: number | 
               type="button"
               onClick={onFav}
               aria-pressed={fav}
-              aria-label={fav ? "Убрать из избранного" : "В избранное"}
-              title={fav ? "Убрать из избранного" : "В избранное"}
+              aria-label={fav ? d.favRemove : d.favAdd}
+              title={fav ? d.favRemove : d.favAdd}
               className={`inline-flex h-[30px] w-[30px] items-center justify-center rounded-lg shadow transition active:scale-90 ${fav ? "bg-white text-rose-500" : "bg-white/25 text-white hover:bg-white/40"}`}
             >
               <Heart className={`h-4 w-4 ${fav ? "fill-current" : ""}`} />
@@ -235,34 +232,34 @@ function ProgramCard({ p, score, i, fav, onFav }: { p: Program; score: number | 
 
       <div className="flex flex-1 flex-col p-4">
         <p className={`flex items-center gap-2 font-mono text-[11px] font-semibold ${style.text}`}>
-          <span title={`Группа программ ${g.code}: ${g.name}`}>
+          <span title={fmt(d.groupTitle, { code: g.code, name: g.name })}>
             {p.code} · {g.code}
           </span>
           {tag ? <TagHint tag={tag} /> : null}
         </p>
         <h3 className="mt-0.5 text-[16px] font-bold leading-snug">{title}</h3>
-        {sameName(title, g.name) ? null : <p className="mt-0.5 text-[12px] text-slate-500 dark:text-slate-400">Группа: {g.name}</p>}
+        {sameName(title, g.name) ? null : <p className="mt-0.5 text-[12px] text-slate-500 dark:text-slate-400">{fmt(d.group, { name: g.name })}</p>}
 
         <div className="mt-3 flex flex-wrap gap-1.5">
           {g.subjects.map((s, k) => (
             <span key={k} className="rounded-full bg-slate-100 px-2.5 py-1 text-[12px] font-medium text-slate-700 dark:bg-white/10 dark:text-slate-200">
-              {s}
+              {trSubject(d, s)}
             </span>
           ))}
         </div>
-        {p.college ? <p className="mt-2 text-[12px] leading-snug text-slate-500 dark:text-slate-400">После колледжа: {p.college.join(" + ")}</p> : null}
+        {p.college ? <p className="mt-2 text-[12px] leading-snug text-slate-500 dark:text-slate-400">{fmt(d.afterCollege, { s: p.college.join(" + ") })}</p> : null}
 
         <dl className="mt-auto grid grid-cols-3 gap-2 pt-4">
-          <Stat label="Грант 2025" value={g.grant?.[0]} sub={g.grant ? places(g.grant[1]) : undefined} />
-          <Stat label="Сельская квота" value={g.rural?.[0]} sub={g.rural ? places(g.rural[1]) : undefined} />
-          <Stat label="Порог" value={g.threshold} sub={g.thresholdShort ? `колледж: ${g.thresholdShort}` : undefined} />
+          <Stat label={d.statGrant} value={g.grant?.[0]} sub={g.grant ? d.places(g.grant[1]) : undefined} />
+          <Stat label={d.statRural} value={g.rural?.[0]} sub={g.rural ? d.places(g.rural[1]) : undefined} />
+          <Stat label={d.statThreshold} value={g.threshold} sub={g.thresholdShort ? fmt(d.college, { n: g.thresholdShort }) : undefined} />
         </dl>
-        {grantNote(g) ? (
+        {note ? (
           <p className="mt-2 flex gap-1.5 text-[11.5px] leading-snug text-slate-500 dark:text-slate-400">
-            <Info className="mt-px h-3.5 w-3.5 shrink-0" /> {grantNote(g)}
+            <Info className="mt-px h-3.5 w-3.5 shrink-0" /> {note}
           </p>
         ) : null}
-        {chance ? <p className={`mt-3 rounded-lg px-2.5 py-1.5 text-[12px] font-semibold ${CHANCE[chance].cls}`}>{CHANCE[chance].label}</p> : null}
+        {chance ? <p className={`mt-3 rounded-lg px-2.5 py-1.5 text-[12px] font-semibold ${CHANCE[chance].cls}`}>{d.chance[chance]}</p> : null}
       </div>
     </motion.li>
   );
@@ -295,6 +292,7 @@ const SORTS: Record<Exclude<SortKey, "auto"> | "none" | "chance", (score: number
 };
 
 export function AdmissionCatalog() {
+  const d = useAdm();
   const [q, setQ] = useState("");
   const [pair, setPair] = useState("");
   const [area, setArea] = useState("");
@@ -333,10 +331,10 @@ export function AdmissionCatalog() {
       if (onlyFav && !favs.includes(p.code)) return false;
       if (pair && pairKey(g.subjects) !== pair) return false;
       if (area && p.area !== area) return false;
-      if (needle && !`${p.code} ${p.name} ${g.code} ${g.name} ${g.subjects.join(" ")}`.toLowerCase().includes(needle)) return false;
+      if (needle && !`${p.code} ${p.name} ${g.code} ${g.name} ${g.subjects.map((x) => `${x} ${trSubject(d, x)}`).join(" ")} ${trArea(d, p.area)}`.toLowerCase().includes(needle)) return false;
       return true;
     }).sort(SORTS[sort === "auto" ? (score === null ? "none" : "chance") : sort](score));
-  }, [q, pair, area, score, sort, onlyFav, favs]);
+  }, [q, pair, area, score, sort, onlyFav, favs, d]);
 
   // новый фильтр — снова первая страница
   useEffect(() => setShown(PAGE), [q, pair, area, score, sort, onlyFav]);
@@ -351,11 +349,12 @@ export function AdmissionCatalog() {
       </div>
       <header className="sticky top-0 z-10 flex h-16 items-center gap-3 border-b border-slate-200/70 bg-white/70 px-3 backdrop-blur-xl dark:border-white/10 dark:bg-slate-950/60 sm:px-6">
         <Link href="/login" className="inline-flex h-10 items-center gap-1.5 rounded-lg px-2 text-sm font-medium text-slate-600 hover:bg-slate-100 dark:text-slate-300 dark:hover:bg-white/5">
-          <ArrowLeft className="h-4 w-4" /> <span className="hidden sm:inline">Вход</span>
+          <ArrowLeft className="h-4 w-4" /> <span className="hidden sm:inline">{d.back}</span>
         </Link>
         <div className="min-w-0 flex-1">
-          <Brand compact subtitle="Абитуриенту" />
+          <Brand compact subtitle={d.subtitle} />
         </div>
+        <LanguageSwitcher />
         <ThemeToggle />
       </header>
 
@@ -365,9 +364,10 @@ export function AdmissionCatalog() {
             <GraduationCap className="h-7 w-7" />
           </span>
           <div className="min-w-0">
-            <h1 className="text-[22px] font-bold leading-tight tracking-tight sm:text-3xl">Специальности СКУ им. М. Козыбаева</h1>
+            <h1 className="text-[22px] font-bold leading-tight tracking-tight sm:text-3xl">{d.title}</h1>
             <p className="mt-1 text-[14px] text-slate-600 dark:text-slate-400">
-              {PROGRAMS.length} программ бакалавриата набора 2026–2027: предметы ЕНТ, проходные баллы на грант 2025 и стоимость. Введите свой балл — подскажем, куда вы проходили бы в прошлом году.
+              {fmt(d.intro, { n: PROGRAMS.length })}
+              {d.namesNote ? <span className="mt-1 block text-[12.5px] text-slate-500">{d.namesNote}</span> : null}
             </p>
           </div>
         </div>
@@ -375,21 +375,21 @@ export function AdmissionCatalog() {
         <div className="mt-6 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
           <label className="relative block">
             <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
-            <input value={q} onChange={(e) => setQ(e.target.value.slice(0, 60))} placeholder="Поиск по названию: IT, право, 6B06102…" className={`${field} pl-9`} />
+            <input value={q} onChange={(e) => setQ(e.target.value.slice(0, 60))} placeholder={d.search} className={`${field} pl-9`} />
           </label>
-          <select value={pair} onChange={(e) => setPair(e.target.value)} className={field} aria-label="Предметы ЕНТ">
-            <option value="">Все предметы ЕНТ</option>
+          <select value={pair} onChange={(e) => setPair(e.target.value)} className={field} aria-label={d.subjectsAria}>
+            <option value="">{d.allSubjects}</option>
             {pairs.map((p) => (
               <option key={p} value={p}>
-                {p}
+                {trSubject(d, p)}
               </option>
             ))}
           </select>
-          <select value={area} onChange={(e) => setArea(e.target.value)} className={field} aria-label="Направление">
-            <option value="">Все направления</option>
+          <select value={area} onChange={(e) => setArea(e.target.value)} className={field} aria-label={d.areaAria}>
+            <option value="">{d.allAreas}</option>
             {areas.map((a) => (
               <option key={a} value={a}>
-                {a}
+                {trArea(d, a)}
               </option>
             ))}
           </select>
@@ -397,19 +397,19 @@ export function AdmissionCatalog() {
             value={scoreRaw}
             onChange={(e) => setScoreRaw(e.target.value.replace(/\D/g, "").slice(0, 3))}
             inputMode="numeric"
-            placeholder="Мой балл ЕНТ (из 140)"
+            placeholder={d.myScore}
             className={`${field} font-semibold`}
           />
         </div>
 
         <div className="mt-3 flex flex-wrap items-center gap-2">
-          <select value={sort} onChange={(e) => setSort(e.target.value as SortKey)} className="h-11 rounded-xl border border-slate-200 bg-white px-3 text-[14px] outline-none focus:border-indigo-500 focus:ring-4 focus:ring-indigo-500/15 dark:border-white/10 dark:bg-slate-900" aria-label="Сортировка">
-            <option value="auto">{score === null ? "Без сортировки" : "Сначала проходные"}</option>
-            <option value="grantAsc">Балл на грант ↑</option>
-            <option value="grantDesc">Балл на грант ↓</option>
-            <option value="priceAsc">Сначала дешевле</option>
-            <option value="priceDesc">Сначала дороже</option>
-            <option value="name">По названию</option>
+          <select value={sort} onChange={(e) => setSort(e.target.value as SortKey)} className="h-11 rounded-xl border border-slate-200 bg-white px-3 text-[14px] outline-none focus:border-indigo-500 focus:ring-4 focus:ring-indigo-500/15 dark:border-white/10 dark:bg-slate-900" aria-label={d.sortAria}>
+            <option value="auto">{score === null ? d.sort.none : d.sort.chance}</option>
+            <option value="grantAsc">{d.sort.grantAsc}</option>
+            <option value="grantDesc">{d.sort.grantDesc}</option>
+            <option value="priceAsc">{d.sort.priceAsc}</option>
+            <option value="priceDesc">{d.sort.priceDesc}</option>
+            <option value="name">{d.sort.name}</option>
           </select>
           <button
             type="button"
@@ -419,13 +419,13 @@ export function AdmissionCatalog() {
               onlyFav ? "border-rose-300 bg-rose-50 text-rose-600 dark:border-rose-400/30 dark:bg-rose-500/10 dark:text-rose-300" : "border-slate-200 hover:bg-slate-50 dark:border-white/10 dark:hover:bg-white/5"
             }`}
           >
-            <Heart className={`h-4 w-4 ${onlyFav ? "fill-current" : ""}`} /> Избранное{favs.length ? ` (${favs.length})` : ""}
+            <Heart className={`h-4 w-4 ${onlyFav ? "fill-current" : ""}`} /> {d.favorites}{favs.length ? ` (${favs.length})` : ""}
           </button>
-          <p className="ml-auto text-sm font-medium text-slate-500">Найдено: {list.length}</p>
+          <p className="ml-auto text-sm font-medium text-slate-500">{fmt(d.found, { n: list.length })}</p>
         </div>
         {onlyFav && !list.length ? (
           <p className="mt-6 rounded-2xl border border-dashed border-slate-300 p-6 text-center text-[14px] text-slate-500 dark:border-white/15">
-            Пока пусто. Нажмите ♡ на карточке, чтобы сохранить программу.
+            {d.favEmpty}
           </p>
         ) : null}
         <ul className="mt-3 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
@@ -440,7 +440,7 @@ export function AdmissionCatalog() {
               onClick={() => setShown((n) => n + PAGE)}
               className="inline-flex h-11 items-center gap-2 rounded-xl border border-slate-200 bg-white/80 px-5 text-[14px] font-semibold hover:bg-slate-50 dark:border-white/10 dark:bg-slate-900/60 dark:hover:bg-white/5"
             >
-              Показать ещё {Math.min(PAGE, list.length - shown)} из {list.length - shown}
+              {fmt(d.showMore, { n: Math.min(PAGE, list.length - shown), left: list.length - shown })}
             </button>
           </div>
         ) : null}
@@ -448,69 +448,75 @@ export function AdmissionCatalog() {
         <section className="mt-10 grid gap-4 lg:grid-cols-3">
           <div className="rounded-2xl border border-slate-200/80 bg-white/80 p-5 dark:border-white/10 dark:bg-slate-900/60">
             <h2 className="flex items-center gap-2 text-lg font-bold">
-              <Phone className="h-5 w-5 text-indigo-500" /> Приёмная комиссия
+              <Phone className="h-5 w-5 text-indigo-500" /> {d.office}
             </h2>
             <p className="mt-2 text-[14px] leading-relaxed text-slate-600 dark:text-slate-300">
-              {SKU_INFO.admission.address}
+              {d.officeAddress}
               <br />
-              {SKU_INFO.admission.phones.join(", ")}
+              {d.officePhones.join(", ")}
               <br />
-              {SKU_INFO.admission.email} · {SKU_INFO.admission.hours}
+              {SKU_INFO.admission.email} · {d.officeHours}
               <br />
-              Онлайн-подача: {SKU_INFO.admission.applyOnline}
+              {fmt(d.applyOnline, { url: SKU_INFO.admission.applyOnline })}
             </p>
-            <h3 className="mt-4 font-semibold">ЕНТ и сроки</h3>
+            <h3 className="mt-4 font-semibold">{d.entTitle}</h3>
             <ul className="mt-1 list-disc space-y-1 pl-5 text-[13px] text-slate-600 dark:text-slate-300">
-              <li>{ENT_INFO.subjects}; максимум {ENT_INFO.maxScore}.</li>
-              <li>{ENT_INFO.grantPeriod}; {ENT_INFO.paidPeriods}.</li>
-              <li>{ENT_INFO.enrollment}.</li>
+              <li>
+                {d.ent.subjects}; {fmt(d.ent.max, { n: 140 })}.
+              </li>
+              <li>
+                {d.ent.grantPeriod}; {d.ent.paidPeriods}.
+              </li>
+              <li>{d.ent.enrollment}.</li>
             </ul>
           </div>
           <div className="rounded-2xl border border-slate-200/80 bg-white/80 p-5 dark:border-white/10 dark:bg-slate-900/60">
             <h2 className="flex items-center gap-2 text-lg font-bold">
-              <FileText className="h-5 w-5 text-indigo-500" /> Документы для зачисления
+              <FileText className="h-5 w-5 text-indigo-500" /> {d.docsTitle}
             </h2>
             <ul className="mt-2 list-disc space-y-1 pl-5 text-[13px] text-slate-600 dark:text-slate-300">
-              {ADMISSION_DOCS.map((d) => (
-                <li key={d}>{d}</li>
+              {d.docs.map((doc) => (
+                <li key={doc}>{doc}</li>
               ))}
             </ul>
           </div>
           <div className="rounded-2xl border border-slate-200/80 bg-white/80 p-5 dark:border-white/10 dark:bg-slate-900/60">
             <h2 className="flex items-center gap-2 text-lg font-bold">
-              <Building2 className="h-5 w-5 text-indigo-500" /> Общежития
+              <Building2 className="h-5 w-5 text-indigo-500" /> {d.dormsTitle}
             </h2>
             <ul className="mt-2 space-y-1 text-[13px] text-slate-600 dark:text-slate-300">
-              {DORMITORIES.map((d) => (
-                <li key={d.name} className="flex justify-between gap-2">
-                  <span>{d.name}</span>
-                  <span className="tabular-nums">
-                    {d.places} мест · {fmtTenge(d.priceGrant)}/мес
-                  </span>
+              {DORMITORIES.map((dorm) => (
+                <li key={dorm.name} className="flex justify-between gap-2">
+                  <span>{fmt(d.dormName, { n: dorm.name.replace(/\D/g, "") })}</span>
+                  <span className="tabular-nums">{fmt(d.dormLine, { p: dorm.places, price: fmtTenge(dorm.priceGrant) })}</span>
                 </li>
               ))}
             </ul>
-            <p className="mt-2 text-[12px] text-slate-500">Цена для обладателей гранта, 2023–2024; платно — 12 000 ₸/мес. Заявка — astra.ku.edu.kz.</p>
+            <p className="mt-2 text-[12px] text-slate-500">{d.dormNote}</p>
           </div>
         </section>
 
         <section className="mt-4 rounded-2xl border border-slate-200/80 bg-white/80 p-5 dark:border-white/10 dark:bg-slate-900/60">
           <h2 className="flex items-center gap-2 text-lg font-bold">
-            <MapPin className="h-5 w-5 text-indigo-500" /> Корпуса университета
+            <MapPin className="h-5 w-5 text-indigo-500" /> {d.buildingsTitle}
           </h2>
           <ul className="mt-3 grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
-            {BUILDINGS.map((b) => (
-              <li key={b.id} className="rounded-xl bg-slate-50 p-3 text-[13px] dark:bg-white/5">
-                <p className="font-semibold">{b.name}</p>
-                {b.address ? <p className="text-slate-500">{b.address}</p> : null}
-                <p className="mt-0.5 text-slate-600 dark:text-slate-300">{b.notes}</p>
-              </li>
-            ))}
+            {BUILDINGS.map((b) => {
+              const tr = d.buildings?.[b.id];
+              const address = tr?.address ?? (tr ? undefined : b.address);
+              return (
+                <li key={b.id} className="rounded-xl bg-slate-50 p-3 text-[13px] dark:bg-white/5">
+                  <p className="font-semibold">{tr?.name ?? b.name}</p>
+                  {address ? <p className="text-slate-500">{address}</p> : null}
+                  <p className="mt-0.5 text-slate-600 dark:text-slate-300">{tr?.notes ?? b.notes}</p>
+                </li>
+              );
+            })}
           </ul>
         </section>
 
         <p className="mt-6 text-[12px] leading-relaxed text-slate-500">
-          Источники: {SKU_SOURCES.programs}; {SKU_SOURCES.scores}. Проходные баллы прошлых лет — ориентир, а не гарантия: каждый год они меняются. Перед подачей документов сверьте данные на {SKU_INFO.site} и testcenter.kz.
+          {fmt(d.sources, { src: `${SKU_SOURCES.programs}; ${SKU_SOURCES.scores}`, site: SKU_INFO.site })}
         </p>
       </main>
     </div>
