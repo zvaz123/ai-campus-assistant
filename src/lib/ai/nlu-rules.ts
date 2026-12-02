@@ -75,6 +75,8 @@ const NOW_WORDS = ["сейчас", "текущ", "следующ", "қазір",
 const CLASS_WORDS = ["пара", "пары", "занят", "урок", "лекци", "сабақ", "class", "lesson", "lecture"];
 const WHERE_WORDS = ["где", "куда", "қайда", "where", "как пройти", "how to get"];
 const PERSONAL = ["мой", "моя", "мое", "мне", "у меня", "я$", "менің", "маған", "my$", "i$", "me$"];
+/** Вопросы абитуриента («сколько баллов нужно на IT?») — это не личные оценки студента, а база знаний. */
+const ADMISSION = ["поступ", "проходн", "ент$", "ұбт", "unt$", "абитуриент", "талапкер", "специальност", "мамандық", "нужно на", "нужен на", "надо на", "баллов на", "балл на", "стоит обучение", "стоимость обучения", "грант на", "грант"];
 const REMAINING = ["осталось", "остаток", "қалды", "қалдық", "left to pay", "remaining", "outstanding"];
 
 const DAY_PATTERNS: [string, string[]][] = [
@@ -99,6 +101,14 @@ const PLACE_KEYWORDS: [string, string[]][] = [
   ["медпункт", ["медпункт", "медицин", "дәрігер", "medical", "nurse"]],
   ["столовая", ["столов", "буфет", "асхана", "canteen", "cafeteria"]],
   ["спортзал", ["спортзал", "спорткомплекс", "gym"]],
+  ["приёмная комиссия", ["приемн", "приёмн", "қабылдау комисс", "admission office"]],
+  ["военная кафедра", ["военн", "әскери кафедр", "military department"]],
+  ["общежитие", ["общежит", "общаг", "жатақхана", "dormitor", "dorm"]],
+  ["бассейн", ["бассейн", "жүзу", "swimming pool"]],
+  ["кофейня", ["кофейн", "кофе", "пекарн", "coffee"]],
+  ["департамент", ["департамент по работе", "заселени"]],
+  ["профилакторий", ["профилактор"]],
+  ["улк", ["улк", "учебно-лаборатор", "лабораторный комплекс", "лабораторный корпус"]],
 ];
 
 const COURSE_ALIASES: [string, string[]][] = [
@@ -127,6 +137,11 @@ export function extractRoom(text: string): string | null {
     n.match(/(?:ауд\p{L}*|каб\p{L}*|room|кабинет|аудитория|№)\s*№?\s*(\d{2,4}[а-яa-z]?)/u) ??
     n.match(/(\d{2,4}[а-яa-z]?)\s*(?:ауд\p{L}*|каб\p{L}*|бөлме)/u);
   if (m) return m[1];
+  // «где корпус 6», «6-й корпус», «№6 ғимарат»
+  const b =
+    n.match(/(?:корпус\p{L}*|ғимарат\p{L}*|building)\s*№?\s*(\d{1,2})(?!\d)/u) ??
+    n.match(/(?:^|\s)№?(\d{1,2})\s*(?:-?\s*(?:й|ый|ой|ші|шы))?\s*(?:корпус|ғимарат|building)/u);
+  if (b) return `корпус ${b[1]}`;
   for (const [place, pats] of PLACE_KEYWORDS) if (pats.some((p) => matchesPattern(n, p))) return place;
   return null;
 }
@@ -192,6 +207,11 @@ export function classifyRules(text: string, courseNames: string[], lastIntent?: 
   const asksRemaining = REMAINING.some((w) => matchesPattern(n, w));
   if (scores.get("finance") && !asksRemaining && !PERSONAL.some((w) => matchesPattern(n, w)) && (scores.get("admin_info") ?? 0) > 0) {
     scores.set("finance", 0);
+  }
+
+  if (ADMISSION.some((w) => matchesPattern(n, w)) && !PERSONAL.some((w) => matchesPattern(n, w))) {
+    for (const i of ["grades", "finance", "attendance"] as Intent[]) scores.set(i, 0);
+    matched.push("admission→knowledge");
   }
 
   let intent: Intent = "general";

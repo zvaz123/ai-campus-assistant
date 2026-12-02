@@ -8,6 +8,7 @@ import "server-only";
 import fs from "node:fs";
 import path from "node:path";
 import type { Locale } from "@/lib/i18n/locales";
+import { admissionProgramsMarkdown } from "@/lib/university/sku-knowledge";
 import { tokenize } from "./text";
 
 export interface KnowledgeChunk {
@@ -98,6 +99,8 @@ function loadIndex(): Index {
       chunks.push(...parseDoc(file, fs.readFileSync(path.join(dir, file), "utf8")));
     }
   }
+  // специальности и баллы для абитуриентов — из структурированных данных СКУ
+  chunks.push(...parseDoc("sku-admission-programs.md", admissionProgramsMarkdown()));
   const df = new Map<string, number>();
   for (const c of chunks) for (const t of new Set(c.tokens)) df.set(t, (df.get(t) ?? 0) + 1);
   const avgLen = chunks.reduce((a, c) => a + c.tokens.length, 0) / Math.max(1, chunks.length);

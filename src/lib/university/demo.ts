@@ -7,6 +7,7 @@ import bcrypt from "bcryptjs";
 import { config } from "@/lib/config";
 import { BELLS } from "@/lib/bells";
 import { kv, kvShared } from "@/lib/kv";
+import { BUILDINGS } from "./sku-data";
 import { addDays, campusNow, weekdayOf, weekParity } from "./time";
 import { buildAttendanceSummary, letterFromScore, semesterSummary } from "./attendance-math";
 import type {
@@ -89,71 +90,105 @@ interface Slot {
 const T_PHYS = "Данияр Касымов";
 const SLOTS: Slot[] = [
   // ИС-22
-  { group: "ИС-22", weekday: 1, period: 1, course: "Математический анализ", type: "лекция", teacher: "Ербол Ахметов", room: "301", building: "Главный корпус" },
-  { group: "ИС-22", weekday: 1, period: 2, course: "Физика", type: "практика", teacher: T_PHYS, room: "234", building: "Корпус Б" },
-  { group: "ИС-22", weekday: 1, period: 3, course: "Программирование на Python", type: "лаб.", teacher: "Анна Ковалёва", room: "412", building: "IT-корпус" },
-  { group: "ИС-22", weekday: 2, period: 1, course: "Английский язык", type: "практика", teacher: "Сара Жумабекова", room: "215", building: "Главный корпус" },
-  { group: "ИС-22", weekday: 2, period: 2, course: "Базы данных", type: "лекция", teacher: "Игорь Ли", room: "105", building: "IT-корпус" },
-  { group: "ИС-22", weekday: 2, period: 3, course: "Физика", type: "лекция", teacher: T_PHYS, room: "234", building: "Корпус Б" },
-  { group: "ИС-22", weekday: 3, period: 2, course: "Математический анализ", type: "практика", teacher: "Ербол Ахметов", room: "303", building: "Главный корпус" },
-  { group: "ИС-22", weekday: 3, period: 3, course: "Физика", type: "лаб.", teacher: T_PHYS, room: "234", building: "Корпус Б" },
-  { group: "ИС-22", weekday: 3, period: 4, course: "Казахский язык", type: "практика", teacher: "Гульнар Серикова", room: "118", building: "Главный корпус" },
-  { group: "ИС-22", weekday: 4, period: 1, course: "Программирование на Python", type: "лекция", teacher: "Анна Ковалёва", room: "401", building: "IT-корпус" },
-  { group: "ИС-22", weekday: 4, period: 2, course: "Базы данных", type: "лаб.", teacher: "Игорь Ли", room: "410", building: "IT-корпус" },
-  { group: "ИС-22", weekday: 4, period: 3, course: "История Казахстана", type: "лекция", teacher: "Марат Байжанов", room: "220", building: "Главный корпус", week: "odd" },
-  { group: "ИС-22", weekday: 4, period: 3, course: "Казахский язык", type: "практика", teacher: "Гульнар Серикова", room: "118", building: "Главный корпус", week: "even" },
-  { group: "ИС-22", weekday: 5, period: 1, course: "Физика", type: "практика", teacher: T_PHYS, room: "234", building: "Корпус Б" },
-  { group: "ИС-22", weekday: 5, period: 2, course: "Математический анализ", type: "лекция", teacher: "Ербол Ахметов", room: "301", building: "Главный корпус" },
-  { group: "ИС-22", weekday: 5, period: 3, course: "Английский язык", type: "практика", teacher: "Сара Жумабекова", room: "215", building: "Главный корпус" },
-  { group: "ИС-22", weekday: 6, period: 1, course: "Базы данных", type: "практика", teacher: "Игорь Ли", room: "410", building: "IT-корпус" },
+  { group: "ИС-22", weekday: 1, period: 1, course: "Математический анализ", type: "лекция", teacher: "Ербол Ахметов", room: "301", building: "Учебный корпус №1" },
+  { group: "ИС-22", weekday: 1, period: 2, course: "Физика", type: "практика", teacher: T_PHYS, room: "234", building: "Учебный корпус №2" },
+  { group: "ИС-22", weekday: 1, period: 3, course: "Программирование на Python", type: "лаб.", teacher: "Анна Ковалёва", room: "412", building: "УЛК" },
+  { group: "ИС-22", weekday: 2, period: 1, course: "Английский язык", type: "практика", teacher: "Сара Жумабекова", room: "215", building: "Учебный корпус №1" },
+  { group: "ИС-22", weekday: 2, period: 2, course: "Базы данных", type: "лекция", teacher: "Игорь Ли", room: "105", building: "УЛК" },
+  { group: "ИС-22", weekday: 2, period: 3, course: "Физика", type: "лекция", teacher: T_PHYS, room: "234", building: "Учебный корпус №2" },
+  { group: "ИС-22", weekday: 3, period: 2, course: "Математический анализ", type: "практика", teacher: "Ербол Ахметов", room: "303", building: "Учебный корпус №1" },
+  { group: "ИС-22", weekday: 3, period: 3, course: "Физика", type: "лаб.", teacher: T_PHYS, room: "234", building: "Учебный корпус №2" },
+  { group: "ИС-22", weekday: 3, period: 4, course: "Казахский язык", type: "практика", teacher: "Гульнар Серикова", room: "118", building: "Учебный корпус №1" },
+  { group: "ИС-22", weekday: 4, period: 1, course: "Программирование на Python", type: "лекция", teacher: "Анна Ковалёва", room: "401", building: "УЛК" },
+  { group: "ИС-22", weekday: 4, period: 2, course: "Базы данных", type: "лаб.", teacher: "Игорь Ли", room: "410", building: "УЛК" },
+  { group: "ИС-22", weekday: 4, period: 3, course: "История Казахстана", type: "лекция", teacher: "Марат Байжанов", room: "220", building: "Учебный корпус №1", week: "odd" },
+  { group: "ИС-22", weekday: 4, period: 3, course: "Казахский язык", type: "практика", teacher: "Гульнар Серикова", room: "118", building: "Учебный корпус №1", week: "even" },
+  { group: "ИС-22", weekday: 5, period: 1, course: "Физика", type: "практика", teacher: T_PHYS, room: "234", building: "Учебный корпус №2" },
+  { group: "ИС-22", weekday: 5, period: 2, course: "Математический анализ", type: "лекция", teacher: "Ербол Ахметов", room: "301", building: "Учебный корпус №1" },
+  { group: "ИС-22", weekday: 5, period: 3, course: "Английский язык", type: "практика", teacher: "Сара Жумабекова", room: "215", building: "Учебный корпус №1" },
+  { group: "ИС-22", weekday: 6, period: 1, course: "Базы данных", type: "практика", teacher: "Игорь Ли", room: "410", building: "УЛК" },
   { group: "ИС-22", weekday: 6, period: 2, course: "Физическая культура", type: "практика", teacher: "Асхат Нуртаев", room: "Спортзал", building: "Спорткомплекс" },
   // ВТ-23 (для расписания преподавателя)
-  { group: "ВТ-23", weekday: 1, period: 4, course: "Физика", type: "лекция", teacher: T_PHYS, room: "236", building: "Корпус Б" },
-  { group: "ВТ-23", weekday: 2, period: 4, course: "Физика", type: "лаб.", teacher: T_PHYS, room: "234", building: "Корпус Б" },
-  { group: "ВТ-23", weekday: 4, period: 4, course: "Физика", type: "практика", teacher: T_PHYS, room: "236", building: "Корпус Б" },
-  { group: "ВТ-23", weekday: 5, period: 4, course: "Физика", type: "лекция", teacher: T_PHYS, room: "236", building: "Корпус Б" },
+  { group: "ВТ-23", weekday: 1, period: 4, course: "Физика", type: "лекция", teacher: T_PHYS, room: "236", building: "Учебный корпус №2" },
+  { group: "ВТ-23", weekday: 2, period: 4, course: "Физика", type: "лаб.", teacher: T_PHYS, room: "234", building: "Учебный корпус №2" },
+  { group: "ВТ-23", weekday: 4, period: 4, course: "Физика", type: "практика", teacher: T_PHYS, room: "236", building: "Учебный корпус №2" },
+  { group: "ВТ-23", weekday: 5, period: 4, course: "Физика", type: "лекция", teacher: T_PHYS, room: "236", building: "Учебный корпус №2" },
 ];
 
 /** Замены считаются относительно текущей даты, чтобы демо всегда показывало «живое» расписание. */
 function scheduleChanges(): { date: string; group: string; period: number; room?: string; building?: string; cancelled?: boolean; note: string }[] {
   const today = campusNow().date;
   return [
-    { date: today, group: "ИС-22", period: 2, room: "210", building: "Корпус Б", note: "Замена аудитории" },
+    { date: today, group: "ИС-22", period: 2, room: "210", building: "Учебный корпус №2", note: "Замена аудитории" },
     { date: addDays(today, 1), group: "ИС-22", period: 3, cancelled: true, note: "Пара отменена: преподаватель на конференции" },
   ];
 }
 
 const ROOMS: Room[] = [
-  { code: "105", building: "IT-корпус", floor: 1, description: "Лекционная аудитория. От входа IT-корпуса прямо по коридору, вторая дверь слева." },
-  { code: "118", building: "Главный корпус", floor: 1, description: "Первый этаж, левое крыло, рядом с гардеробом." },
-  { code: "210", building: "Корпус Б", floor: 2, description: "Второй этаж, от лестницы налево, напротив кафедры физики." },
-  { code: "215", building: "Главный корпус", floor: 2, description: "Второй этаж, центральная лестница, затем направо." },
-  { code: "220", building: "Главный корпус", floor: 2, description: "Второй этаж, конец правого крыла, большая лекционная аудитория." },
-  { code: "234", building: "Корпус Б", floor: 2, description: "Второй этаж, лаборатория физики. От лестницы направо, в конце коридора." },
-  { code: "236", building: "Корпус Б", floor: 2, description: "Второй этаж, рядом с лабораторией 234." },
-  { code: "301", building: "Главный корпус", floor: 3, description: "Третий этаж, большая поточная аудитория над главным входом." },
-  { code: "303", building: "Главный корпус", floor: 3, description: "Третий этаж, рядом с аудиторией 301." },
-  { code: "401", building: "IT-корпус", floor: 4, description: "Четвёртый этаж, лифт — налево." },
-  { code: "410", building: "IT-корпус", floor: 4, description: "Компьютерный класс, четвёртый этаж, правое крыло." },
-  { code: "412", building: "IT-корпус", floor: 4, description: "Компьютерный класс (лаборатория программирования), рядом с 410." },
-  { code: "Спортзал", building: "Спорткомплекс", floor: 1, description: "Отдельное здание за главным корпусом. Вход со стороны стадиона." },
-  { code: "Библиотека", building: "Главный корпус", floor: 1, description: "Правое крыло. Читальный зал и выдача учебников." },
-  { code: "Офис регистратора", building: "Главный корпус", floor: 1, description: "Первый этаж, напротив главного входа. Справки, транскрипты, заявления." },
-  { code: "Деканат", building: "Главный корпус", floor: 2, description: "Второй этаж, левое крыло." },
-  { code: "Бухгалтерия", building: "Главный корпус", floor: 1, description: "Первый этаж, левое крыло. Вопросы оплаты обучения." },
-  { code: "Медпункт", building: "Главный корпус", floor: 1, description: "Первый этаж, торец левого крыла." },
-  { code: "Столовая", building: "Главный корпус", floor: 0, description: "Цокольный этаж, вход с центральной лестницы." },
+  { code: "105", building: "УЛК", floor: 1, description: "Лекционная аудитория. От главного входа УЛК прямо по коридору, вторая дверь слева." },
+  { code: "118", building: "Учебный корпус №1", floor: 1, description: "Первый этаж, левое крыло, рядом с гардеробом." },
+  { code: "210", building: "Учебный корпус №2", floor: 2, description: "Второй этаж, от лестницы налево, напротив кафедры физики." },
+  { code: "215", building: "Учебный корпус №1", floor: 2, description: "Второй этаж, центральная лестница, затем направо." },
+  { code: "220", building: "Учебный корпус №1", floor: 2, description: "Второй этаж, конец правого крыла, большая лекционная аудитория." },
+  { code: "234", building: "Учебный корпус №2", floor: 2, description: "Второй этаж, лаборатория физики. От лестницы направо, в конце коридора." },
+  { code: "236", building: "Учебный корпус №2", floor: 2, description: "Второй этаж, рядом с лабораторией 234." },
+  { code: "301", building: "Учебный корпус №1", floor: 3, description: "Третий этаж, большая поточная аудитория над главным входом." },
+  { code: "303", building: "Учебный корпус №1", floor: 3, description: "Третий этаж, рядом с аудиторией 301." },
+  { code: "401", building: "УЛК", floor: 4, description: "Четвёртый этаж, лифт — налево." },
+  { code: "410", building: "УЛК", floor: 4, description: "Компьютерный класс, четвёртый этаж, правое крыло." },
+  { code: "412", building: "УЛК", floor: 4, description: "Компьютерный класс (лаборатория программирования), рядом с 410." },
+  { code: "Спортзал", building: "Спорткомплекс", floor: 1, description: "Спортзал для занятий физкультурой (демо-аудитория расписания)." },
+  // ---- службы СКУ (по открытым данным ku.edu.kz) ----
+  { code: "Приёмная комиссия", building: "Учебный корпус №6 (ул. Жумабаева, 114)", floor: 1, description: "Ауд. 118. Тел. 8 (7152) 49-30-37, call-центр 8 (7152) 35-00-09, admission@ku.edu.kz. Часы: 09:00–18:00, в период приёма документов — без выходных." },
+  { code: "Департамент по работе со студентами", building: "Учебный корпус №1", floor: 1, description: "Каб. 152. Заселение в общежитие, студенческие вопросы, соглашения о проживании." },
+  { code: "Военная кафедра", building: "Учебный корпус №7", floor: null, description: "Военная кафедра университета, вход через вахту корпуса №7." },
+  { code: "Столовая", building: "Учебный корпус №4", floor: 1, description: "Столовая на 1 этаже. Пн–пт 09:00–18:00, сб 09:00–15:00. Оплата картой или наличными. Также столовые есть в общежитиях №1 и №2." },
+  { code: "Буфет", building: "Учебные корпуса №5 и №6", floor: 1, description: "Буфеты на 1 этаже корпусов №5 и №6; в корпусе №5 в холле — кофейня, в №6 — COFFEE/TEA." },
+  { code: "Кофейня", building: "Учебный корпус №2", floor: 1, description: "Фамильная кофейня-пекарня на 1 этаже. Пн–пт 09:00–18:00, сб 09:00–15:00." },
+  { code: "Бассейн", building: "Бассейн СКУ", floor: null, description: "Плавательный бассейн университета: физкультура и спортивные секции (спортклуб «Сұңқар»)." },
+  { code: "Профилакторий", building: "Учебный корпус №8", floor: null, description: "Студенческий профилакторий (вахта корпуса №8)." },
+  { code: "Общежитие №1", building: "Общежития СКУ", floor: null, description: "302 места, есть столовая и полицейский опорный пункт. Заявка на заселение — astra.ku.edu.kz." },
+  { code: "Общежитие №2", building: "Общежития СКУ", floor: null, description: "445 мест, столовая, зал борьбы, гиревой зал, лыжная база. Заявка — astra.ku.edu.kz." },
+  { code: "Общежитие №3", building: "Общежития СКУ", floor: null, description: "360 мест. Заявка на заселение — astra.ku.edu.kz." },
+  { code: "Библиотека", building: "Научная библиотека СКУ", floor: null, description: "Читальные залы, учебники, электронные ресурсы. Тел. +7 (7152) 46-21-12. Для записи нужен студенческий билет." },
+  // ---- демо-расположение (в открытых источниках место не указано) ----
+  { code: "Офис регистратора", building: "Учебный корпус №1", floor: 1, description: "Справки, транскрипты, заявления (тел. 8 (7152) 49-32-33). Кабинет — демо, уточните на ku.edu.kz." },
+  { code: "Деканат", building: "Учебный корпус №1", floor: 2, description: "Деканат вашего факультета. Кабинет — демо, уточните в своём деканате." },
+  { code: "Бухгалтерия", building: "Учебный корпус №1", floor: 1, description: "Оплата обучения и расчёты со студентами (тел. 8 (7152) 49-32-52). Кабинет — демо, уточните." },
+  { code: "Медпункт", building: "Учебный корпус №1", floor: 1, description: "Первая помощь; университетская клиника — UniMed. Кабинет — демо, уточните." },
+  // ---- корпуса ----
+  ...BUILDINGS.map((b) => ({ code: b.name, building: b.address ?? "Kozybayev University, Петропавловск", floor: null, description: b.notes })),
 ];
 
+const DORM = ["общежит", "общаг", "жатақхана", "dorm"];
 const ROOM_ALIASES: Record<string, string[]> = {
   Библиотека: ["библиотек", "кітапхана", "library"],
-  "Офис регистратора": ["регистратор", "тіркеу", "registrar"],
+  "Офис регистратора": ["регистратор", "тіркеу", "registrar", "транскрипт"],
   Деканат: ["деканат", "dean"],
   Бухгалтерия: ["бухгалтер", "accounting", "касса"],
-  Медпункт: ["медпункт", "медицин", "дәрігер", "медбике", "medical", "nurse"],
-  Столовая: ["столов", "буфет", "асхана", "canteen", "cafeteria"],
-  Спортзал: ["спортзал", "спорт", "gym", "спортзал"],
+  Медпункт: ["медпункт", "медицин", "дәрігер", "медбике", "medical", "nurse", "unimed"],
+  Столовая: ["столов", "асхана", "canteen", "cafeteria"],
+  Буфет: ["буфет"],
+  Кофейня: ["кофе", "кофейн", "пекарн", "coffee"],
+  Спортзал: ["спортзал", "gym"],
+  Бассейн: ["бассейн", "жүзу", "pool", "swimming"],
+  "Приёмная комиссия": ["приемн", "приёмн", "абитуриент", "қабылдау", "admission"],
+  "Департамент по работе со студентами": ["департамент", "заселен", "student affairs"],
+  "Военная кафедра": ["военн", "әскери", "military"],
+  Профилакторий: ["профилактор"],
+  "Общежитие №1": DORM,
+  "Общежитие №2": DORM,
+  "Общежитие №3": DORM,
+  ...Object.fromEntries(BUILDINGS.map((b) => [b.name, b.aliases])),
 };
+
+const escapeRe = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+/** Псевдоним с цифрой ищем целым словом: «корпус 1» не должен находиться по запросу «корпус 10». */
+function aliasHit(q: string, alias: string): boolean {
+  const a = alias.toLowerCase();
+  if (/\d/.test(a)) return new RegExp(`(^|[^\\p{L}\\p{N}])${escapeRe(a)}($|[^\\p{L}\\p{N}])`, "u").test(q);
+  return q.includes(a) || (q.length >= 4 && a.includes(q));
+}
 
 /** Пропуски Айданы по дисциплинам (в уроках). Итого за семестр: 37, из них 4 уважительных → 33 из 40. */
 const ATTENDANCE_RAW = [
@@ -469,7 +504,7 @@ export class DemoProvider implements UniversityProvider {
       date: addDays(start, i * 3),
       start: "09:00",
       room: rooms[i % rooms.length],
-      building: i % 3 === 1 ? "Корпус Б" : i % 3 === 2 ? "IT-корпус" : "Главный корпус",
+      building: i % 3 === 1 ? "Учебный корпус №2" : i % 3 === 2 ? "УЛК" : "Учебный корпус №1",
     }));
   }
 
@@ -539,7 +574,7 @@ export class DemoProvider implements UniversityProvider {
     if (!q) return [];
     return ROOMS.filter((r) => {
       if (r.code.toLowerCase() === q || r.code.toLowerCase().includes(q)) return true;
-      return (ROOM_ALIASES[r.code] ?? []).some((a) => q.includes(a) || a.includes(q));
+      return (ROOM_ALIASES[r.code] ?? []).some((a) => aliasHit(q, a));
     }).slice(0, 5);
   }
 

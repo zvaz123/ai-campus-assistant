@@ -254,6 +254,13 @@ export function LoginScreen({ demo, domains }: { demo: boolean; domains: string[
           </motion.div>
         </div>
 
+        <a
+          href="/admission"
+          className="mx-auto flex w-full max-w-md items-center justify-center gap-2 rounded-2xl border border-indigo-200 bg-indigo-50/70 px-4 py-3 text-sm font-semibold text-indigo-700 transition hover:bg-indigo-100 dark:border-indigo-400/30 dark:bg-indigo-500/10 dark:text-indigo-200 dark:hover:bg-indigo-500/20"
+        >
+          🎓 {t.login.applicants} <ArrowRight className="h-4 w-4" />
+        </a>
+
         <div className="space-y-2 text-center">
           <p className="text-[11px] font-semibold uppercase tracking-wider text-slate-400 dark:text-slate-500">{t.login.authors}</p>
           <ul className="flex flex-wrap items-center justify-center gap-2">

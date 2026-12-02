@@ -45,6 +45,7 @@ const ru = {
     demoText: "Тестовые аккаунты с вымышленными данными. Пароль:",
     useAccount: "Подставить",
     authors: "Авторы проекта",
+    applicants: "Абитуриенту: специальности, баллы ЕНТ, стоимость",
     errors: {
       domain: "Разрешена только корпоративная почта СКУ: {domains}.",
       invalid: "Неверная почта или пароль.",
@@ -554,6 +555,7 @@ const kk: Dictionary = {
     demoText: "Ойдан шығарылған деректері бар тест аккаунттары. Құпиясөз:",
     useAccount: "Қою",
     authors: "Жоба авторлары",
+    applicants: "Талапкерге: мамандықтар, ҰБТ балдары, оқу ақысы",
     errors: {
       domain: "Тек СҚУ корпоративтік поштасына рұқсат етіледі: {domains}.",
       invalid: "Пошта немесе құпиясөз қате.",
@@ -1061,6 +1063,7 @@ const en: Dictionary = {
     demoText: "Test accounts with fictional data. Password:",
     useAccount: "Use",
     authors: "Project authors",
+    applicants: "Applicants: majors, UNT scores, tuition",
     errors: {
       domain: "Only SKU corporate email is allowed: {domains}.",
       invalid: "Incorrect email or password.",
