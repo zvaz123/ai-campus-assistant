@@ -51,6 +51,7 @@ export async function runRuleEngine(ctx: EngineContext, user: CampusUser, provid
   let reply = "";
   let sources: Source[] = [];
   let cards: AssistantResponse["cards"] = [];
+  let miss = false;
 
   if (DATA_INTENTS.includes(nlu.intent)) {
     emit({ type: "stage", key: "data" });
@@ -85,6 +86,7 @@ export async function runRuleEngine(ctx: EngineContext, user: CampusUser, provid
       sources = toSources([top]);
     } else {
       reply = notFoundText(ctx.locale);
+      miss = true;
     }
     trace.push({ key: "template", status: confident ? "ok" : "fallback", ms: 0, detail: confident ? "regulation quote" : "rule not found" });
   }
@@ -98,6 +100,7 @@ export async function runRuleEngine(ctx: EngineContext, user: CampusUser, provid
     sources,
     trace,
     model: null,
+    miss,
     totalMs: ms(t0),
   };
 }

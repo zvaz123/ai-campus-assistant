@@ -9,6 +9,8 @@ import { runLlmEngine } from "@/lib/ai/llm-engine";
 import { ATTACHMENT_MIME, runAttachment } from "@/lib/ai/attachment";
 import { INTENTS, type EngineContext, type StreamEvent } from "@/lib/ai/types";
 import { LOCALES } from "@/lib/i18n/locales";
+import { recordFeedback } from "@/lib/feedback-log";
+import type { AssistantResponse } from "@/lib/ai/types";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -56,6 +58,13 @@ export async function POST(req: Request) {
         ? runLlmEngine(ctx, user, provider)
         : runRuleEngine(ctx, user, provider);
   const baseCtx: EngineContext = { message, locale, history, lastIntent: lastIntent ?? null };
+  // вопрос без ответа в базе знаний — в разбор «чего не хватает» (без файла: там свой сценарий)
+  const logMiss = async (r: AssistantResponse) => {
+    if (!r.miss || attachment) return;
+    await recordFeedback({ id: r.id, kind: "miss", intent: r.intent, engine: r.engine, model: r.model ?? null, locale, role: session.role, question: message, answer: r.reply, sources: [] }).catch((e) =>
+      console.error("[feedback] miss log failed:", e),
+    );
+  };
 
   if (stream) {
     const enc = new TextEncoder();
@@ -73,6 +82,7 @@ export async function POST(req: Request) {
         try {
           const response = await run({ ...baseCtx, onEvent: send });
           send({ type: "done", response });
+          await logMiss(response);
         } catch (e) {
           console.error("[chat] stream error:", e);
           send({ type: "error" });
@@ -91,6 +101,7 @@ export async function POST(req: Request) {
 
   try {
     const result = await run(baseCtx);
+    await logMiss(result);
     return NextResponse.json(result);
   } catch (e) {
     console.error("[chat] error:", e);

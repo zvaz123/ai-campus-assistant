@@ -270,6 +270,8 @@ export async function runLlmEngine(ctx: EngineContext, user: CampusUser, provide
     trace,
     model,
     notice,
+    // общий вопрос, а в регламентах ничего не нашлось — ИИ отвечал «от себя»
+    miss: ["admin_info", "general"].includes(nlu.intent) && hits.length === 0,
     totalMs: ms(t0),
   };
 }

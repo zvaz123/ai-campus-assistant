@@ -351,10 +351,21 @@ export function ChatApp({ user, demo, llmReady }: { user: CampusUser; demo: bool
     const resp = msg.response;
     setMessages((prev) => prev.map((m) => (m.id === id && m.role === "assistant" ? { ...m, rating: value === 0 ? undefined : value } : m)));
     if (resp.stopped) return; // оценки остановленных ответов не отправляем
+    // для 👎 — вопрос и ответ, чтобы в разборе было видно, что пошло не так
+    const idx = messages.findIndex((m) => m.id === id);
+    const question = [...messages.slice(0, idx)].reverse().find((m) => m.role === "user");
+    const extra =
+      value === -1
+        ? {
+            question: question && question.role === "user" ? question.content.slice(0, 1000) : null,
+            answer: resp.reply.slice(0, 8000),
+            sources: resp.sources.map((s) => [s.title, s.heading].filter(Boolean).join(" — ").slice(0, 200)).slice(0, 6),
+          }
+        : {};
     fetch("/api/feedback", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ id, rating: value, intent: resp.intent, engine: resp.engine, model: resp.model ?? null }),
+      body: JSON.stringify({ id, rating: value, intent: resp.intent, engine: resp.engine, model: resp.model ?? null, locale, ...extra }),
     }).catch(() => {});
   }
 

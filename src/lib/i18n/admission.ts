@@ -58,6 +58,28 @@ export interface AdmissionDict {
   /** перевод корпусов по id из sku-data (для ru — данные как есть) */
   buildings: Record<string, { name?: string; address?: string; notes: string }> | null;
   sources: string;
+  map: { hint: string; route: string; open2gis: string; noAddress: string; frame: string; city: string };
+  cmp: {
+    add: string;
+    added: string;
+    limit: string;
+    open: string;
+    clear: string;
+    title: string;
+    pickMore: string;
+    close: string;
+    remove: string;
+    price: string;
+    subjects: string;
+    group: string;
+    grant: string;
+    rural: string;
+    threshold: string;
+    chance: string;
+    enterScore: string;
+    cheaper: string;
+    easier: string;
+  };
   subjects: Record<string, string> | null;
   areas: Record<string, string> | null;
 }
@@ -142,6 +164,28 @@ const ru: AdmissionDict = {
   dormNote: "Цена для обладателей гранта, 2023–2024; платно — 12 000 ₸/мес. Заявка — astra.ku.edu.kz.",
   buildingsTitle: "Корпуса университета",
   buildings: null,
+  map: { hint: "Нажмите на корпус — покажем его на карте и построим маршрут.", route: "Маршрут", open2gis: "2ГИС", noAddress: "Адрес уточняется", frame: "Карта: {name}", city: "Петропавловск" },
+  cmp: {
+    add: "Сравнить",
+    added: "В сравнении",
+    limit: "Сравнить можно до 3 программ",
+    open: "Сравнить ({n})",
+    clear: "Очистить",
+    title: "Сравнение программ",
+    pickMore: "Выберите ещё хотя бы одну программу",
+    close: "Закрыть",
+    remove: "Убрать из сравнения",
+    price: "Стоимость в год",
+    subjects: "Предметы ЕНТ",
+    group: "Группа",
+    grant: "Грант 2025 (общий конкурс)",
+    rural: "Сельская квота 2025",
+    threshold: "Пороговый балл",
+    chance: "Ваши шансы",
+    enterScore: "Введите свой балл ЕНТ в фильтре — покажем шансы",
+    cheaper: "дешевле",
+    easier: "проще",
+  },
   sources: "Источники: {src}. Проходные баллы прошлых лет — ориентир, а не гарантия: каждый год они меняются. Перед подачей документов сверьте данные на {site} и testcenter.kz.",
   subjects: null,
   areas: null,
@@ -232,6 +276,28 @@ const kk: AdmissionDict = {
     k10: { name: "№10 ғимарат", notes: "Студенттерге арналған тұрғын бөлмелері бар ғимарат (258 орын)." },
     ulk: { name: "Оқу-зертханалық кешен (ОЗК)", address: "Пушкин к-сі, 86Б", notes: "2022 жылы салынған: аграрлық бағыт, инженерия, IT және медицина зертханалары. Мұнда компьютерлік сыныптар да бар." },
     pool: { name: "Бассейн", notes: "Университеттің жүзу бассейні: дене шынықтыру сабақтары мен спорт секциялары («Сұңқар» клубы)." },
+  },
+  map: { hint: "Ғимаратты басыңыз — картада көрсетіп, бағыт құрамыз.", route: "Бағыт", open2gis: "2ГИС", noAddress: "Мекенжайы нақтылануда", frame: "Карта: {name}", city: "Петропавл" },
+  cmp: {
+    add: "Салыстыру",
+    added: "Салыстыруда",
+    limit: "3 бағдарламаға дейін салыстыруға болады",
+    open: "Салыстыру ({n})",
+    clear: "Тазалау",
+    title: "Бағдарламаларды салыстыру",
+    pickMore: "Тағы кемінде бір бағдарлама таңдаңыз",
+    close: "Жабу",
+    remove: "Салыстырудан алып тастау",
+    price: "Жылдық оқу ақысы",
+    subjects: "ҰБТ пәндері",
+    group: "Топ",
+    grant: "Грант 2025 (жалпы конкурс)",
+    rural: "Ауыл квотасы 2025",
+    threshold: "Шекті балл",
+    chance: "Сіздің мүмкіндігіңіз",
+    enterScore: "Сүзгіге ҰБТ балыңызды енгізіңіз — мүмкіндікті көрсетеміз",
+    cheaper: "арзанырақ",
+    easier: "оңайырақ",
   },
   sources: "Дереккөздер: {src}. Өткен жылдардың өту балдары — кепілдік емес, бағдар ғана: олар жыл сайын өзгереді. Құжат тапсырар алдында деректерді {site} және testcenter.kz сайттарынан тексеріңіз.",
   subjects: {
@@ -351,6 +417,28 @@ const en: AdmissionDict = {
     k10: { name: "Building No. 10", notes: "Building with student living rooms (258 places)." },
     ulk: { name: "Teaching and Laboratory Complex (ULK)", address: "86B Pushkin St", notes: "Built in 2022: labs for agriculture, engineering, IT and medicine, plus computer classrooms." },
     pool: { name: "Swimming pool", notes: "University swimming pool for PE classes and sports clubs (Suñqar club)." },
+  },
+  map: { hint: "Tap a building to see it on the map and get directions.", route: "Directions", open2gis: "2GIS", noAddress: "Address to be confirmed", frame: "Map: {name}", city: "Petropavl" },
+  cmp: {
+    add: "Compare",
+    added: "Comparing",
+    limit: "You can compare up to 3 programmes",
+    open: "Compare ({n})",
+    clear: "Clear",
+    title: "Programme comparison",
+    pickMore: "Pick at least one more programme",
+    close: "Close",
+    remove: "Remove from comparison",
+    price: "Tuition per year",
+    subjects: "UNT subjects",
+    group: "Group",
+    grant: "Grant 2025 (general competition)",
+    rural: "Rural quota 2025",
+    threshold: "Minimum score",
+    chance: "Your chances",
+    enterScore: "Enter your UNT score in the filters to see your chances",
+    cheaper: "cheaper",
+    easier: "easier",
   },
   sources: "Sources: {src}. Past cut-off scores are a guide, not a guarantee: they change every year. Check the figures on {site} and testcenter.kz before applying.",
   subjects: {

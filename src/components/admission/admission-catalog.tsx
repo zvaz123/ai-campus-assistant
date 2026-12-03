@@ -3,6 +3,7 @@
 import { motion } from "framer-motion";
 import {
   ArrowLeft,
+  ArrowLeftRight,
   Atom,
   Baby,
   Beef,
@@ -31,7 +32,6 @@ import {
   Languages,
   Laptop,
   type LucideIcon,
-  MapPin,
   Megaphone,
   Mic,
   Microscope,
@@ -56,6 +56,7 @@ import {
   TrainFront,
   Trees,
   Wallet,
+  X,
   Zap,
 } from "lucide-react";
 import Link from "next/link";
@@ -63,6 +64,7 @@ import { useEffect, useMemo, useState } from "react";
 import { Brand } from "@/components/brand";
 import { LanguageSwitcher } from "@/components/language-switcher";
 import { ThemeToggle } from "@/components/theme-toggle";
+import { CampusMap } from "./campus-map";
 import {
   BUILDINGS,
   DORMITORIES,
@@ -189,7 +191,7 @@ function Stat({ label, value, sub }: { label: string; value?: number; sub?: stri
   );
 }
 
-function ProgramCard({ p, score, i, fav, onFav }: { p: Program; score: number | null; i: number; fav: boolean; onFav: () => void }) {
+function ProgramCard({ p, score, i, fav, onFav, cmp, onCmp, cmpFull }: { p: Program; score: number | null; i: number; fav: boolean; onFav: () => void; cmp: boolean; onCmp: () => void; cmpFull: boolean }) {
   const d = useAdm();
   const g = PROGRAM_GROUPS[p.group];
   const chance = chanceOf(g, score);
@@ -260,12 +262,27 @@ function ProgramCard({ p, score, i, fav, onFav }: { p: Program; score: number | 
           </p>
         ) : null}
         {chance ? <p className={`mt-3 rounded-lg px-2.5 py-1.5 text-[12px] font-semibold ${CHANCE[chance].cls}`}>{d.chance[chance]}</p> : null}
+        <button
+          type="button"
+          onClick={onCmp}
+          disabled={!cmp && cmpFull}
+          aria-pressed={cmp}
+          title={!cmp && cmpFull ? d.cmp.limit : undefined}
+          className={`mt-3 inline-flex h-9 items-center justify-center gap-1.5 rounded-lg border text-[13px] font-semibold transition disabled:cursor-not-allowed disabled:opacity-40 ${
+            cmp
+              ? "border-indigo-500 bg-indigo-600 text-white shadow"
+              : "border-slate-200 text-slate-600 hover:border-indigo-300 hover:text-indigo-600 dark:border-white/10 dark:text-slate-300 dark:hover:text-indigo-300"
+          }`}
+        >
+          <ArrowLeftRight className="h-4 w-4" /> {cmp ? d.cmp.added : d.cmp.add}
+        </button>
       </div>
     </motion.li>
   );
 }
 
 const PAGE = 12;
+const MAX_CMP = 3;
 const FAV_KEY = "campus_admission_fav";
 
 type SortKey = "auto" | "grantAsc" | "grantDesc" | "priceAsc" | "priceDesc" | "name";
@@ -291,6 +308,121 @@ const SORTS: Record<Exclude<SortKey, "auto"> | "none" | "chance", (score: number
   name: () => (a, b) => a.name.localeCompare(b.name, "ru"),
 };
 
+/** Таблица сравнения 2–3 программ; лучшее значение в строке подсвечено. */
+function CompareDialog({ codes, score, onClose, onRemove }: { codes: string[]; score: number | null; onClose: () => void; onRemove: (code: string) => void }) {
+  const d = useAdm();
+  const progs = codes.map((c) => PROGRAMS.find((p) => p.code === c)!).filter(Boolean);
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => e.key === "Escape" && onClose();
+    window.addEventListener("keydown", onKey);
+    const prev = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+    return () => {
+      window.removeEventListener("keydown", onKey);
+      document.body.style.overflow = prev;
+    };
+  }, [onClose]);
+
+  // «лучше» = меньше (цена и баллы: ниже порог — проще поступить)
+  const bestOf = (vals: (number | undefined)[]) => {
+    const nums = vals.filter((v): v is number => typeof v === "number");
+    return nums.length > 1 && new Set(nums).size > 1 ? Math.min(...nums) : null;
+  };
+  type Row = { label: string; cells: React.ReactNode[]; best?: (number | undefined)[]; bestLabel?: string };
+  const groups = progs.map((p) => PROGRAM_GROUPS[p.group]);
+  const num = (v: number | undefined, sub?: string) => (v === undefined ? <span className="text-slate-400">{d.noData}</span> : <span><b className="text-[17px] tabular-nums">{v}</b>{sub ? <span className="block text-[11.5px] text-slate-500">{sub}</span> : null}</span>);
+  const rows: Row[] = [
+    { label: d.cmp.price, cells: progs.map((p) => <b key={p.code} className="tabular-nums">{fmtTenge(p.price)}</b>), best: progs.map((p) => p.price), bestLabel: d.cmp.cheaper },
+    { label: d.cmp.subjects, cells: groups.map((g, i) => <span key={i}>{trSubject(d, g.subjects.join(" + "))}</span>) },
+    { label: d.cmp.grant, cells: groups.map((g) => num(g.grant?.[0], g.grant ? d.places(g.grant[1]) : undefined)), best: groups.map((g) => g.grant?.[0]), bestLabel: d.cmp.easier },
+    { label: d.cmp.rural, cells: groups.map((g) => num(g.rural?.[0], g.rural ? d.places(g.rural[1]) : undefined)), best: groups.map((g) => g.rural?.[0]), bestLabel: d.cmp.easier },
+    { label: d.cmp.threshold, cells: groups.map((g) => num(g.threshold, g.thresholdShort ? fmt(d.college, { n: g.thresholdShort }) : undefined)), best: groups.map((g) => g.threshold), bestLabel: d.cmp.easier },
+    {
+      label: d.cmp.chance,
+      cells: groups.map((g, i) => {
+        const c = chanceOf(g, score);
+        return c ? (
+          <span key={i} className={`inline-block rounded-lg px-2 py-1 text-[12px] font-semibold ${CHANCE[c].cls}`}>{d.chance[c]}</span>
+        ) : (
+          <span key={i} className="text-[12px] text-slate-400">{d.cmp.enterScore}</span>
+        );
+      }),
+    },
+    { label: d.cmp.group, cells: groups.map((g) => <span key={g.code} className="text-[13px] text-slate-600 dark:text-slate-300">{g.code} · {g.name}</span>) },
+  ];
+
+  return (
+    <div className="fixed inset-0 z-30 flex items-end justify-center bg-slate-950/50 p-0 backdrop-blur-sm sm:items-center sm:p-6" onClick={onClose}>
+      <motion.div
+        role="dialog"
+        aria-modal="true"
+        aria-label={d.cmp.title}
+        initial={{ y: 40, opacity: 0 }}
+        animate={{ y: 0, opacity: 1 }}
+        onClick={(e) => e.stopPropagation()}
+        className="flex max-h-[90dvh] w-full max-w-4xl flex-col overflow-hidden rounded-t-3xl bg-white shadow-2xl dark:bg-slate-900 sm:rounded-3xl"
+      >
+        <div className="flex items-center justify-between gap-3 border-b border-slate-100 px-5 py-4 dark:border-white/10">
+          <h2 className="flex items-center gap-2 text-lg font-bold">
+            <ArrowLeftRight className="h-5 w-5 text-indigo-500" /> {d.cmp.title}
+          </h2>
+          <button type="button" onClick={onClose} aria-label={d.cmp.close} className="inline-flex h-10 w-10 items-center justify-center rounded-xl text-slate-500 hover:bg-slate-100 dark:hover:bg-white/5">
+            <X className="h-5 w-5" />
+          </button>
+        </div>
+        <div className="overflow-auto">
+          <table className="w-full min-w-[560px] border-collapse text-left text-[14px]">
+            <thead>
+              <tr>
+                <th className="sticky left-0 z-10 w-40 bg-white p-3 dark:bg-slate-900" />
+                {progs.map((p) => {
+                  const Icon = GROUP_ICON[p.group] ?? GraduationCap;
+                  const style = AREA_STYLE[p.area] ?? DEFAULT_STYLE;
+                  return (
+                    <th key={p.code} className="p-3 align-top font-normal">
+                      <div className={`flex items-start gap-2 rounded-2xl bg-gradient-to-br p-3 text-white ${style.grad}`}>
+                        <Icon className="mt-0.5 h-5 w-5 shrink-0" />
+                        <div className="min-w-0 flex-1">
+                          <p className="font-mono text-[11px] opacity-80">{p.code}</p>
+                          <p className="text-[14px] font-bold leading-snug">{p.name}</p>
+                        </div>
+                        <button type="button" onClick={() => onRemove(p.code)} aria-label={d.cmp.remove} className="inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-white/20 hover:bg-white/30">
+                          <X className="h-4 w-4" />
+                        </button>
+                      </div>
+                    </th>
+                  );
+                })}
+              </tr>
+            </thead>
+            <tbody>
+              {rows.map((row) => {
+                const best = row.best ? bestOf(row.best) : null;
+                return (
+                  <tr key={row.label} className="border-t border-slate-100 dark:border-white/5">
+                    <th scope="row" className="sticky left-0 z-10 bg-white p-3 align-top text-[12.5px] font-semibold text-slate-500 dark:bg-slate-900">
+                      {row.label}
+                    </th>
+                    {row.cells.map((cell, i) => {
+                      const isBest = best !== null && row.best?.[i] === best;
+                      return (
+                        <td key={i} className={`p-3 align-top ${isBest ? "bg-emerald-50/70 dark:bg-emerald-500/10" : ""}`}>
+                          {cell}
+                          {isBest ? <span className="ml-1.5 rounded bg-emerald-100 px-1 py-0.5 text-[10.5px] font-bold uppercase text-emerald-700 dark:bg-emerald-500/20 dark:text-emerald-300">{row.bestLabel}</span> : null}
+                        </td>
+                      );
+                    })}
+                  </tr>
+                );
+              })}
+            </tbody>
+          </table>
+        </div>
+      </motion.div>
+    </div>
+  );
+}
+
 export function AdmissionCatalog() {
   const d = useAdm();
   const [q, setQ] = useState("");
@@ -310,6 +442,12 @@ export function AdmissionCatalog() {
       /* без хранилища избранное живёт до перезагрузки */
     }
   }, []);
+  const [cmp, setCmp] = useState<string[]>([]);
+  const [cmpOpen, setCmpOpen] = useState(false);
+  const toggleCmp = (code: string) => setCmp((l) => (l.includes(code) ? l.filter((c) => c !== code) : l.length >= MAX_CMP ? l : [...l, code]));
+  useEffect(() => {
+    if (cmp.length < 2) setCmpOpen(false);
+  }, [cmp.length]);
   const toggleFav = (code: string) =>
     setFavs((list) => {
       const next = list.includes(code) ? list.filter((c) => c !== code) : [...list, code];
@@ -430,7 +568,17 @@ export function AdmissionCatalog() {
         ) : null}
         <ul className="mt-3 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
           {list.slice(0, shown).map((p, i) => (
-            <ProgramCard key={p.code} p={p} score={score} i={i % PAGE} fav={favs.includes(p.code)} onFav={() => toggleFav(p.code)} />
+            <ProgramCard
+              key={p.code}
+              p={p}
+              score={score}
+              i={i % PAGE}
+              fav={favs.includes(p.code)}
+              onFav={() => toggleFav(p.code)}
+              cmp={cmp.includes(p.code)}
+              cmpFull={cmp.length >= MAX_CMP}
+              onCmp={() => toggleCmp(p.code)}
+            />
           ))}
         </ul>
         {list.length > shown ? (
@@ -496,29 +644,52 @@ export function AdmissionCatalog() {
           </div>
         </section>
 
-        <section className="mt-4 rounded-2xl border border-slate-200/80 bg-white/80 p-5 dark:border-white/10 dark:bg-slate-900/60">
-          <h2 className="flex items-center gap-2 text-lg font-bold">
-            <MapPin className="h-5 w-5 text-indigo-500" /> {d.buildingsTitle}
-          </h2>
-          <ul className="mt-3 grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
-            {BUILDINGS.map((b) => {
-              const tr = d.buildings?.[b.id];
-              const address = tr?.address ?? (tr ? undefined : b.address);
-              return (
-                <li key={b.id} className="rounded-xl bg-slate-50 p-3 text-[13px] dark:bg-white/5">
-                  <p className="font-semibold">{tr?.name ?? b.name}</p>
-                  {address ? <p className="text-slate-500">{address}</p> : null}
-                  <p className="mt-0.5 text-slate-600 dark:text-slate-300">{tr?.notes ?? b.notes}</p>
-                </li>
-              );
-            })}
-          </ul>
-        </section>
+        <CampusMap />
 
         <p className="mt-6 text-[12px] leading-relaxed text-slate-500">
           {fmt(d.sources, { src: `${SKU_SOURCES.programs}; ${SKU_SOURCES.scores}`, site: SKU_INFO.site })}
         </p>
+        {/* место под нижнюю панель сравнения */}
+        {cmp.length ? <div className="h-20" /> : null}
       </main>
+
+      {cmp.length ? (
+        <motion.div
+          initial={{ y: 80, opacity: 0 }}
+          animate={{ y: 0, opacity: 1 }}
+          className="fixed inset-x-0 bottom-0 z-20 border-t border-slate-200/80 bg-white/90 px-4 py-3 shadow-[0_-8px_30px_rgba(15,23,42,0.08)] backdrop-blur-xl dark:border-white/10 dark:bg-slate-950/85"
+        >
+          <div className="mx-auto flex max-w-6xl items-center gap-2">
+            <div className="flex min-w-0 flex-1 gap-1.5 overflow-x-auto">
+              {cmp.map((code) => {
+                const p = PROGRAMS.find((x) => x.code === code)!;
+                return (
+                  <span key={code} className="inline-flex max-w-[13rem] shrink-0 items-center gap-1 rounded-lg bg-indigo-50 py-1 pl-2 pr-1 text-[12.5px] font-medium text-indigo-800 dark:bg-indigo-500/15 dark:text-indigo-200">
+                    <span className="truncate">{p.name}</span>
+                    <button type="button" onClick={() => toggleCmp(code)} aria-label={d.cmp.remove} className="inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-md hover:bg-indigo-100 dark:hover:bg-white/10">
+                      <X className="h-3.5 w-3.5" />
+                    </button>
+                  </span>
+                );
+              })}
+            </div>
+            <button type="button" onClick={() => setCmp([])} className="hidden h-10 shrink-0 rounded-xl px-3 text-[13px] font-semibold text-slate-500 hover:bg-slate-100 dark:hover:bg-white/5 sm:inline-flex sm:items-center">
+              {d.cmp.clear}
+            </button>
+            <button
+              type="button"
+              onClick={() => setCmpOpen(true)}
+              disabled={cmp.length < 2}
+              title={cmp.length < 2 ? d.cmp.pickMore : undefined}
+              className="inline-flex h-10 shrink-0 items-center gap-1.5 rounded-xl bg-indigo-600 px-4 text-[14px] font-semibold text-white shadow-md shadow-indigo-600/30 disabled:opacity-50"
+            >
+              <ArrowLeftRight className="h-4 w-4" /> {fmt(d.cmp.open, { n: cmp.length })}
+            </button>
+          </div>
+        </motion.div>
+      ) : null}
+
+      {cmpOpen ? <CompareDialog codes={cmp} score={score} onClose={() => setCmpOpen(false)} onRemove={toggleCmp} /> : null}
     </div>
   );
 }
