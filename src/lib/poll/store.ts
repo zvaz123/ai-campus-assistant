@@ -2,6 +2,7 @@ import "server-only";
 import { randomBytes, randomInt } from "node:crypto";
 import { DEFAULT_TIME } from "@/components/poll/options";
 import type { Locale } from "@/lib/i18n/locales";
+import { archivePoll } from "@/lib/db/app-data";
 import { kv } from "@/lib/kv";
 
 /**
@@ -283,6 +284,18 @@ export async function leave(p: Poll, pid: string, question: number): Promise<voi
   if (p.strict) await kv.hsetnx(K.answers(p.code, question), pid, { o: -1, ms: 0 } satisfies Ans, TTL);
 }
 
+/** Итоги завершённого опроса переносим из временного хранилища в PostgreSQL. */
+async function saveResults(p: Poll) {
+  const people = await kv.hgetall<Participant>(K.people(p.code));
+  const all = await allAnswers(p, p.current);
+  const answers = all.flatMap((byPid, question) =>
+    Object.entries(byPid)
+      .filter(([pid, a]) => people[pid] && a.o >= 0)
+      .map(([pid, a]) => ({ pid, question, option: a.o, ms: a.ms, points: points(p.questions[question], a) })),
+  );
+  await archivePoll(p, Object.entries(people).map(([pid, x]) => ({ pid, name: x.name })), answers);
+}
+
 export async function control(p: Poll, op: "next" | "reveal" | "finish"): Promise<Poll> {
   const next: Poll = { ...p };
   if (op === "reveal") next.revealed = true;
@@ -300,5 +313,6 @@ export async function control(p: Poll, op: "next" | "reveal" | "finish"): Promis
     }
   }
   await kv.set(K.poll(p.code), next, TTL);
+  if (next.finished && !p.finished) await saveResults(next).catch((e) => console.error("[poll] archive:", (e as Error).message));
   return next;
 }

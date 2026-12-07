@@ -107,7 +107,8 @@ npm start                        # или: NEXT_OUTPUT=standalone npm run build 
 | 8 | `rooms` | аудитории и службы | `code, building, floor, description, map_url, aliases` |
 | 9 | `finance` | оплата обучения | `user_id, payment_type ('grant'/'paid'), contract_amount, paid_amount, next_due_date, currency` |
 
-Полное описание с типами — в `sql/01_contract_schema.sql`. Тестовые данные — `sql/02_seed_demo.sql`.
+Своя нормализованная база (30 таблиц, VIEW контракта, демо-данные) уже есть: `db/migrations`, `npm run db:migrate`, `npm run db:seed`.
+Описание и ER-диаграмма — [docs/database.md](docs/database.md), серверные методы — [docs/api.md](docs/api.md).
 
 Выберите вариант:
 
@@ -137,7 +138,7 @@ npm start                        # или: NEXT_OUTPUT=standalone npm run build 
          'student'::text AS role, g.group_name AS group_code, ...
     FROM univ.persons p JOIN univ.students s ON s.person_id = p.person_id ...
   ```
-- **2б. Отдельные таблицы + регулярная выгрузка (ETL).** Создайте таблицы командой `psql ... -f sql/01_contract_schema.sql` и настройте выгрузку из основной системы (cron / pg_cron / Airflow / SSIS) каждые 5–15 минут. Подходит, если основная БД — не PostgreSQL.
+- **2б. Отдельные таблицы + регулярная выгрузка (ETL).** Создайте таблицы командой `npm run db:migrate` и настройте выгрузку из основной системы (cron / pg_cron / Airflow / SSIS) каждые 5–15 минут. Подходит, если основная БД — не PostgreSQL.
 
 **Шаг 3. Создайте пользователя только для чтения** (в конце `sql/03_views_example.sql`):
 ```sql
@@ -147,7 +148,7 @@ ALTER ROLE campus_ai SET statement_timeout = '8s';
 GRANT USAGE ON SCHEMA campus TO campus_ai;
 GRANT SELECT ON ALL TABLES IN SCHEMA campus TO campus_ai;
 ```
-Приложение **никогда не пишет** в БД — ему достаточно `SELECT` на схему `campus`.
+Для базы вуза приложению достаточно `SELECT` на схему `campus` (запись нужна только для QR-отметки в журнал).
 
 **Шаг 4. Пропишите подключение в `.env.local`** (или в переменных окружения хостинга):
 ```env
@@ -178,7 +179,7 @@ npm run db:check -- student.name@ku.edu.kz    # + проверка конкре�
 **Шаг 7. Запустите и войдите реальной учёткой:** `npm run build && npm start`. В шапке исчезнет значок «Демо-данные».
 
 **Важные детали:**
-- **Посещаемость** — одна строка на каждый урок, т. е. академический час (`present/absent/excused/late`). Пара = 2 урока: пропуск пары = 2 пропуска, половина пары = 1 (`HOURS_PER_PAIR`, по умолчанию 2). Для существующих баз выполните `sql/04_attendance_hours.sql`. Процент, число пропусков и остаток до лимита приложение считает само. Лимит берётся из `course_limits.max_absences`, а если его нет — `ABSENCE_LIMIT_PERCENT` (по умолчанию 20 %) от `total_lessons`.
+- **Посещаемость** — одна строка на каждый урок, т. е. академический час (`present/absent/excused/late`). Пара = 2 урока: пропуск пары = 2 пропуска, половина пары = 1 (`HOURS_PER_PAIR`, по умолчанию 2). Процент, число пропусков и остаток до лимита приложение считает само. Лимит берётся из `course_limits.max_absences`, а если его нет — `ABSENCE_LIMIT_PERCENT` (по умолчанию 20 %) от `total_lessons`.
 - **Расписание** — недельный шаблон + `schedule_changes` на конкретные даты. Числитель/знаменатель (`week_type`) отсчитывается от `SEMESTER_START`.
 - **Часовой пояс** — все «сегодня/сейчас» считаются в `CAMPUS_TIMEZONE` (Петропавловск — `Asia/Almaty`, UTC+5).
 - **Названия дисциплин** должны совпадать в `schedule`, `attendance`, `grades`, `assignments` — по ним ассистент связывает данные («пропуски по физике»).
@@ -186,7 +187,7 @@ npm run db:check -- student.name@ku.edu.kz    # + проверка конкре�
 #### БД на MySQL / MS SQL Server / Oracle (например, Platonus)
 
 Есть три пути:
-1. **Реплика/ETL в PostgreSQL** — выгружайте нужные данные в таблицы из `sql/01_contract_schema.sql` (самый надёжный вариант).
+1. **Реплика/ETL в PostgreSQL** — выгружайте нужные данные в таблицы `uni.*` из `db/migrations` (самый надёжный вариант).
 2. **Foreign Data Wrapper** — PostgreSQL читает таблицы чужой СУБД «на лету»: `mysql_fdw` (MySQL), `tds_fdw` (MS SQL Server), `oracle_fdw` (Oracle). Затем создайте VIEW из шага 2а поверх внешних таблиц.
 3. **REST-шлюз** (Вариант Б) — небольшой сервис рядом с БД, который отдаёт JSON.
 
@@ -387,12 +388,13 @@ src/
       types.ts                   контракт данных
     auth/  i18n/  config.ts
 knowledge/                       регламенты (Markdown)
+db/migrations/                   таблицы uni.* и VIEW campus.*
+docs/                            база данных (ER-диаграмма) и API
 sql/
-  01_contract_schema.sql         таблицы контракта (ETL-вариант)
-  02_seed_demo.sql               тестовые данные
   03_views_example.sql           VIEW поверх таблиц вуза + read-only роль
 scripts/
   db-check.mjs                   проверка подключения
+  db-migrate.mjs  db-seed.ts     создание и наполнение базы
   hash-password.mjs              генерация bcrypt-хэша
 Dockerfile  docker-compose.yml
 ```

@@ -8,6 +8,7 @@ import { config } from "@/lib/config";
 import { BELLS } from "@/lib/bells";
 import { kv, kvShared } from "@/lib/kv";
 import { BUILDINGS } from "./sku-data";
+import { matchRooms } from "./rooms-search";
 import { addDays, campusNow, weekdayOf, weekParity } from "./time";
 import { buildAttendanceSummary, letterFromScore, semesterSummary } from "./attendance-math";
 import type {
@@ -26,14 +27,14 @@ import type {
   UniversityProvider,
 } from "./types";
 
-const DEMO_PASSWORD = "Demo2026!";
+export const DEMO_PASSWORD = "Demo2026!";
 
 interface DemoUserRecord extends CampusUser {
   passwordHash: string;
 }
 
 let usersCache: DemoUserRecord[] | null = null;
-function users(): DemoUserRecord[] {
+export function users(): DemoUserRecord[] {
   if (usersCache) return usersCache;
   const hash = bcrypt.hashSync(DEMO_PASSWORD, 10);
   usersCache = [
@@ -75,7 +76,7 @@ function users(): DemoUserRecord[] {
 
 // звонки СКУ — общие для всего приложения (src/lib/bells.ts)
 
-interface Slot {
+export interface Slot {
   group: string;
   weekday: number;
   period: number;
@@ -88,7 +89,7 @@ interface Slot {
 }
 
 const T_PHYS = "Данияр Касымов";
-const SLOTS: Slot[] = [
+export const SLOTS: Slot[] = [
   // ИС-22
   { group: "ИС-22", weekday: 1, period: 1, course: "Математический анализ", type: "лекция", teacher: "Ербол Ахметов", room: "301", building: "Учебный корпус №1" },
   { group: "ИС-22", weekday: 1, period: 2, course: "Физика", type: "практика", teacher: T_PHYS, room: "234", building: "Учебный корпус №2" },
@@ -116,7 +117,7 @@ const SLOTS: Slot[] = [
 ];
 
 /** Замены считаются относительно текущей даты, чтобы демо всегда показывало «живое» расписание. */
-function scheduleChanges(): { date: string; group: string; period: number; room?: string; building?: string; cancelled?: boolean; note: string }[] {
+export function scheduleChanges(): { date: string; group: string; period: number; room?: string; building?: string; cancelled?: boolean; note: string }[] {
   const today = campusNow().date;
   return [
     { date: today, group: "ИС-22", period: 2, room: "210", building: "Учебный корпус №2", note: "Замена аудитории" },
@@ -124,7 +125,7 @@ function scheduleChanges(): { date: string; group: string; period: number; room?
   ];
 }
 
-const ROOMS: Room[] = [
+export const ROOMS: Room[] = [
   { code: "105", building: "УЛК", floor: 1, description: "Лекционная аудитория. От главного входа УЛК прямо по коридору, вторая дверь слева." },
   { code: "118", building: "Учебный корпус №1", floor: 1, description: "Первый этаж, левое крыло, рядом с гардеробом." },
   { code: "210", building: "Учебный корпус №2", floor: 2, description: "Второй этаж, от лестницы налево, напротив кафедры физики." },
@@ -161,7 +162,7 @@ const ROOMS: Room[] = [
 ];
 
 const DORM = ["общежит", "общаг", "жатақхана", "dorm"];
-const ROOM_ALIASES: Record<string, string[]> = {
+export const ROOM_ALIASES: Record<string, string[]> = {
   Библиотека: ["библиотек", "кітапхана", "library"],
   "Офис регистратора": ["регистратор", "тіркеу", "registrar", "транскрипт"],
   Деканат: ["деканат", "dean"],
@@ -182,16 +183,8 @@ const ROOM_ALIASES: Record<string, string[]> = {
   ...Object.fromEntries(BUILDINGS.map((b) => [b.name, b.aliases])),
 };
 
-const escapeRe = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-/** Псевдоним с цифрой ищем целым словом: «корпус 1» не должен находиться по запросу «корпус 10». */
-function aliasHit(q: string, alias: string): boolean {
-  const a = alias.toLowerCase();
-  if (/\d/.test(a)) return new RegExp(`(^|[^\\p{L}\\p{N}])${escapeRe(a)}($|[^\\p{L}\\p{N}])`, "u").test(q);
-  return q.includes(a) || (q.length >= 4 && a.includes(q));
-}
-
 /** Пропуски Айданы по дисциплинам (в уроках). Итого за семестр: 37, из них 4 уважительных → 33 из 40. */
-const ATTENDANCE_RAW = [
+export const ATTENDANCE_RAW = [
   { courseName: "Физика", totalLessons: 75, held: 56, absences: 12, excused: 1 },
   { courseName: "Математический анализ", totalLessons: 60, held: 44, absences: 6, excused: 0 },
   { courseName: "Программирование на Python", totalLessons: 45, held: 33, absences: 2, excused: 0 },
@@ -206,7 +199,7 @@ const ATTENDANCE_RAW = [
  * Журнал групп для преподавателя (вымышленные студенты): пропуски по физике
  * + пропуски по остальным дисциплинам (others / othersExcused) — для общего лимита за семестр.
  */
-const GROUP_ATTENDANCE_RAW = [
+export const GROUP_ATTENDANCE_RAW = [
   { id: "demo-student-1", studentName: "Айдана Нурланова", groupCode: "ИС-22", courseName: "Физика", totalLessons: 75, held: 56, absences: 12, excused: 1, others: 25, othersExcused: 3 }, // 33/40 — предупреждение
   { id: "demo-student-2", studentName: "Ерлан Сапаров", groupCode: "ИС-22", courseName: "Физика", totalLessons: 75, held: 56, absences: 10, excused: 1, others: 31, othersExcused: 0 }, // 40/40 — лимит
   { id: "demo-student-3", studentName: "Мария Ким", groupCode: "ИС-22", courseName: "Физика", totalLessons: 75, held: 56, absences: 2, excused: 0, others: 8, othersExcused: 0 }, // 10/40
@@ -217,7 +210,7 @@ const GROUP_ATTENDANCE_RAW = [
 ];
 
 /** Успеваемость студентов по физике (для аналитики преподавателя): РК1, сданные и просроченные задания. */
-const PHYSICS_PROGRESS: Record<string, { rk1: number; submitted: number; overdue: number }> = {
+export const PHYSICS_PROGRESS: Record<string, { rk1: number; submitted: number; overdue: number }> = {
   "demo-student-1": { rk1: 74, submitted: 0, overdue: 0 },
   "demo-student-2": { rk1: 48, submitted: 0, overdue: 2 },
   "demo-student-3": { rk1: 91, submitted: 3, overdue: 0 },
@@ -235,7 +228,7 @@ function noise(key: string): number {
 }
 
 /** Распределяет total по строкам пропорционально весам (метод наибольших остатков). */
-function distribute(total: number, weights: number[]): number[] {
+export function distribute(total: number, weights: number[]): number[] {
   const sum = weights.reduce((s, w) => s + w, 0) || 1;
   const raw = weights.map((w) => (w / sum) * total);
   const out = raw.map(Math.floor);
@@ -250,7 +243,7 @@ function distribute(total: number, weights: number[]): number[] {
 }
 
 /** Пропуски студента по всем дисциплинам (с учётом QR-отметок). */
-function studentRows(studentId: string) {
+export function studentRows(studentId: string) {
   const own = GROUP_ATTENDANCE_RAW.find((g) => g.id === studentId);
   if (!own || own.id === "demo-student-1") return ATTENDANCE_RAW.map((r) => withLog(studentId, r.courseName, r));
   const others = ATTENDANCE_RAW.filter((r) => r.courseName !== own.courseName);
@@ -301,7 +294,7 @@ function withLog<T extends { held: number; absences: number }>(studentId: string
   return { ...base, held, absences };
 }
 
-const GRADES_RAW = [
+export const GRADES_RAW = [
   { courseName: "Физика", rk1: 74, rk2: null, credits: 5 },
   { courseName: "Математический анализ", rk1: 88, rk2: null, credits: 5 },
   { courseName: "Программирование на Python", rk1: 96, rk2: null, credits: 5 },
@@ -311,7 +304,7 @@ const GRADES_RAW = [
   { courseName: "История Казахстана", rk1: 85, rk2: null, credits: 3 },
 ];
 
-function assignments(): Assignment[] {
+export function assignments(): Assignment[] {
   const now = new Date();
   const at = (days: number, hour = 23, minute = 59) => {
     const d = new Date(now.getTime() + days * 86400000);
@@ -570,12 +563,7 @@ export class DemoProvider implements UniversityProvider {
   }
 
   async findRooms(query: string): Promise<Room[]> {
-    const q = query.toLowerCase().trim();
-    if (!q) return [];
-    return ROOMS.filter((r) => {
-      if (r.code.toLowerCase() === q || r.code.toLowerCase().includes(q)) return true;
-      return (ROOM_ALIASES[r.code] ?? []).some((a) => aliasHit(q, a));
-    }).slice(0, 5);
+    return matchRooms(query, ROOMS, (r) => ROOM_ALIASES[r.code] ?? []);
   }
 
   async getFinance(user: CampusUser): Promise<FinanceStatus | null> {

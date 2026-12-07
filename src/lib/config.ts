@@ -33,7 +33,8 @@ export const config = {
     return v === "postgres" || v === "rest" ? v : "demo";
   },
   get isDemo(): boolean {
-    return this.dataProvider === "demo";
+    // DEMO_DATA=true — в PostgreSQL лежат вымышленные данные из db:seed, интерфейс это честно помечает
+    return this.dataProvider === "demo" || (process.env.DEMO_DATA ?? "").toLowerCase() === "true";
   },
   // --- PostgreSQL (прямое подключение к БД / read-only реплике университета) ---
   get databaseUrl(): string | undefined {

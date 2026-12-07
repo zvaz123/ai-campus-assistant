@@ -2,10 +2,11 @@
 #   cp .env.example .env     # заполнить AUTH_SECRET, GEMINI_API_KEY, DATA_PROVIDER, DATABASE_URL …
 #   docker compose up -d --build
 #
-# Пробный запуск вместе с тестовой PostgreSQL (схема + демо-данные из ./sql):
+# Пробный запуск вместе с тестовой PostgreSQL (таблицы из ./db/migrations):
 #   в .env: DATA_PROVIDER=postgres
 #           DATABASE_URL=postgresql://campus_ai:campus_ai_password@db:5432/university
 #   docker compose --profile with-db up -d --build
+#   демо-данные: DATABASE_URL=postgresql://campus_ai:campus_ai_password@localhost:5432/university npm run db:seed
 
 services:
   app:
@@ -28,9 +29,11 @@ services:
       TZ: Asia/Almaty
       PGTZ: Asia/Almaty
     volumes:
-      - ./sql/01_contract_schema.sql:/docker-entrypoint-initdb.d/01_contract_schema.sql:ro
-      - ./sql/02_seed_demo.sql:/docker-entrypoint-initdb.d/02_seed_demo.sql:ro
+      - ./db/migrations/001_schema.sql:/docker-entrypoint-initdb.d/001_schema.sql:ro
+      - ./db/migrations/002_views.sql:/docker-entrypoint-initdb.d/002_views.sql:ro
       - campus_pg:/var/lib/postgresql/data
+    ports:
+      - "127.0.0.1:5432:5432"
     restart: unless-stopped
 
 volumes:

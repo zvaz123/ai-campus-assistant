@@ -1,7 +1,8 @@
 /**
  * Провайдер PostgreSQL. Работает с «контрактными» таблицами или VIEW в схеме DB_SCHEMA
  * (по умолчанию campus): users, schedule, schedule_changes, attendance, course_limits,
- * grades, assignments, rooms, finance. Описание — в sql/01_contract_schema.sql и README.
+ * grades, assignments, rooms, finance (необязательные: submissions, exams).
+ * Наша нормализованная БД и эти VIEW — в db/migrations.
  *
  * Все запросы параметризованы и всегда ограничены текущим пользователем —
  * студент физически не может получить чужие данные. ИИ никогда не пишет SQL сам.
@@ -11,9 +12,11 @@ import { Pool } from "pg";
 import { config } from "@/lib/config";
 import { verifyPassword } from "@/lib/auth/password";
 import { buildAttendanceSummary, letterFromScore, semesterSummary } from "./attendance-math";
-import { weekdayOf, weekParity } from "./time";
+import { matchRooms } from "./rooms-search";
+import { campusNow, weekdayOf, weekParity } from "./time";
 import type {
   Assignment,
+  Exam,
   HeatCell,
   StudentOutlookInput,
   AttendanceRecord,
@@ -29,7 +32,7 @@ import type {
 
 const globalForPg = globalThis as unknown as { __campusPool?: Pool };
 
-function pool(): Pool {
+export function pool(): Pool {
   if (!config.databaseUrl) throw new Error("DATABASE_URL не задан");
   if (!globalForPg.__campusPool) {
     globalForPg.__campusPool = new Pool({
@@ -56,6 +59,16 @@ export class PostgresProvider implements UniversityProvider {
   private async q<T = Record<string, unknown>>(sql: string, params: unknown[] = []): Promise<T[]> {
     const res = await pool().query(sql, params);
     return res.rows as T[];
+  }
+
+  /** Для необязательных объектов контракта: если их нет в базе вуза — пустой список. */
+  private async optional<T>(sql: string, params: unknown[]): Promise<T[]> {
+    try {
+      return await this.q<T>(sql, params);
+    } catch (e) {
+      if ((e as { code?: string }).code === "42P01") return [];
+      throw e;
+    }
   }
 
   async authenticate(email: string, password: string): Promise<CampusUser | null> {
@@ -227,6 +240,18 @@ export class PostgresProvider implements UniversityProvider {
         LIMIT 500`,
       [teacher.email],
     );
+    const progress = await this.optional<{ full_name: string; group_code: string; course_name: string; submitted: number; overdue: number }>(
+      `SELECT u.full_name, u.group_code, a.course_name,
+              COUNT(s.user_id)::int AS submitted,
+              COUNT(*) FILTER (WHERE s.user_id IS NULL AND a.due_at < now())::int AS overdue
+         FROM ${this.s}.assignments a
+         JOIN ${this.s}.users u ON u.group_code = a.group_code AND u.role = 'student'
+         LEFT JOIN ${this.s}.submissions s ON s.assignment_id = a.id AND s.user_id = u.id
+        WHERE lower(a.teacher_email) = lower($1)
+        GROUP BY u.full_name, u.group_code, a.course_name`,
+      [teacher.email],
+    );
+    const progressOf = new Map(progress.map((r) => [`${r.full_name}|${r.group_code}|${r.course_name}`, r]));
     return {
       cells: cellRows.map((r) => ({
         groupCode: r.group_code,
@@ -245,8 +270,8 @@ export class PostgresProvider implements UniversityProvider {
         absences: Number(r.absences),
         held: Number(r.held),
         semesterUnexcused: Number(r.unexcused),
-        submitted: 0, // в контракте БД задания не привязаны к студенту
-        overdue: 0,
+        submitted: Number(progressOf.get(`${r.full_name}|${r.group_code}|${r.course_name}`)?.submitted ?? 0),
+        overdue: Number(progressOf.get(`${r.full_name}|${r.group_code}|${r.course_name}`)?.overdue ?? 0),
       })),
     };
   }
@@ -297,7 +322,7 @@ export class PostgresProvider implements UniversityProvider {
   /**
    * Запись результатов QR-отметки в журнал: одна строка на каждый урок пары (lesson_hour 1…N),
    * пропущенные уроки — 'absent'. Повторная запись за ту же дату заменяет предыдущую.
-   * Нужны права DELETE/INSERT на attendance и колонка lesson_hour (sql/04_attendance_hours.sql).
+   * Нужны права DELETE/INSERT на attendance и колонка lesson_hour (в нашей БД это делают триггеры VIEW).
    */
   async recordAttendance(entries: AttendanceRecord[]): Promise<void> {
     const hours = config.hoursPerPair;
@@ -380,8 +405,9 @@ export class PostgresProvider implements UniversityProvider {
       exam: number | null;
       total: number | null;
       letter: string | null;
+      credits?: number | null;
     }>(
-      `SELECT course_name, rk1, rk2, exam, total, letter
+      `SELECT *
          FROM ${this.s}.grades
         WHERE user_id::text = $1
         ORDER BY course_name`,
@@ -402,6 +428,7 @@ export class PostgresProvider implements UniversityProvider {
         total,
         letter: r.letter ?? l?.letter ?? null,
         gpa: l?.gpa ?? null,
+        credits: r.credits == null ? undefined : Number(r.credits),
       };
     });
   }
@@ -426,7 +453,15 @@ export class PostgresProvider implements UniversityProvider {
         LIMIT 40`,
       [byTeacher ? user.email : user.groupCode ?? ""],
     );
+    const done = byTeacher
+      ? []
+      : await this.optional<{ assignment_id: string; status: "submitted" | "graded" }>(
+          `SELECT assignment_id::text AS assignment_id, status FROM ${this.s}.submissions WHERE user_id::text = $1`,
+          [user.id],
+        );
+    const statusOf = new Map(done.map((d) => [d.assignment_id, d.status]));
     return rows.map((r) => ({
+      status: statusOf.get(r.id) ?? ("pending" as const),
       id: r.id,
       courseName: r.course_name,
       title: r.title,
@@ -439,23 +474,17 @@ export class PostgresProvider implements UniversityProvider {
   }
 
   async findRooms(query: string): Promise<Room[]> {
-    const q = query.trim();
-    if (!q) return [];
+    if (!query.trim()) return [];
+    // справочник маленький — ищем тем же алгоритмом, что и в демо (падежи, «корпус 1» ≠ «корпус 10»)
     const rows = await this.q<{
       code: string;
       building: string;
       floor: number | null;
       description: string | null;
       map_url: string | null;
-    }>(
-      `SELECT code, building, floor, description, map_url
-         FROM ${this.s}.rooms
-        WHERE lower(code) = lower($1) OR code ILIKE $2 OR COALESCE(aliases, '') ILIKE $2
-        ORDER BY (lower(code) = lower($1)) DESC, code
-        LIMIT 5`,
-      [q, `%${q.replace(/[%_]/g, "")}%`],
-    );
-    return rows.map((r) => ({
+      aliases: string | null;
+    }>(`SELECT code, building, floor, description, map_url, aliases FROM ${this.s}.rooms LIMIT 2000`);
+    return matchRooms(query, rows, (r) => (r.aliases ?? "").split(",").map((a) => a.trim()).filter(Boolean)).map((r) => ({
       code: r.code,
       building: r.building,
       floor: r.floor,
@@ -464,16 +493,28 @@ export class PostgresProvider implements UniversityProvider {
     }));
   }
 
+  async getExams(user: CampusUser): Promise<Exam[]> {
+    if (user.role !== "student") return [];
+    const rows = await this.optional<{ course_name: string; date: string; start: string; room: string; building: string }>(
+      `SELECT course_name, to_char(exam_date, 'YYYY-MM-DD') AS date, to_char(start_time, 'HH24:MI') AS start, room, building
+         FROM ${this.s}.exams
+        WHERE group_code = $1 AND exam_date >= $2::date
+        ORDER BY exam_date`,
+      [user.groupCode ?? "", campusNow().date],
+    );
+    return rows.map((r) => ({ courseName: r.course_name, date: r.date, start: r.start, room: r.room, building: r.building }));
+  }
+
   async getFinance(user: CampusUser): Promise<FinanceStatus | null> {
     if (user.role !== "student") return null;
     const rows = await this.q<{
       payment_type: string | null;
       contract_amount: string | number;
       paid_amount: string | number;
-      next_due_date: Date | null;
+      next_due_date: string | null;
       currency: string | null;
     }>(
-      `SELECT payment_type, contract_amount, paid_amount, next_due_date, currency
+      `SELECT payment_type, contract_amount, paid_amount, to_char(next_due_date, 'YYYY-MM-DD') AS next_due_date, currency
          FROM ${this.s}.finance WHERE user_id::text = $1 LIMIT 1`,
       [user.id],
     );
@@ -486,7 +527,7 @@ export class PostgresProvider implements UniversityProvider {
       contractAmount: contract,
       paidAmount: paid,
       debt: Math.max(0, contract - paid),
-      nextDueDate: r.next_due_date ? new Date(r.next_due_date).toISOString().slice(0, 10) : null,
+      nextDueDate: r.next_due_date,
       currency: r.currency ?? "KZT",
     };
   }

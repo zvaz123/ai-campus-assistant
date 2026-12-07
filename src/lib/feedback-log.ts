@@ -4,11 +4,12 @@
  *
  * Приватность: текст вопроса хранится только для 👎 и «не нашёл»; ответ бота — только если
  * он не из личных данных (оценки, расписание и т. п. не сохраняются). Без имени и id пользователя.
- * Записи живут 60 дней.
+ * Записи живут 60 дней. Хранение: таблица uni.answer_feedback (PostgreSQL) или общее KV-хранилище.
  */
 import "server-only";
 import { DATA_INTENTS, type Engine, type Intent } from "@/lib/ai/types";
 import type { Locale } from "@/lib/i18n/locales";
+import * as db from "@/lib/db/app-data";
 import { kv } from "@/lib/kv";
 
 const KEY = "fb:log";
@@ -50,6 +51,7 @@ export async function recordFeedback(input: Omit<FeedbackItem, "at" | "question"
     sources: input.sources.slice(0, 4),
     at: Date.now(),
   };
+  if (await db.hasAppTables()) return db.saveFeedback(item);
   // «не нашёл» не затирает оценку пользователя, если она уже есть
   if (item.kind === "miss") await kv.hsetnx(KEY, item.id, item, TTL_SEC);
   else await kv.hset(KEY, item.id, item, TTL_SEC);
@@ -57,16 +59,19 @@ export async function recordFeedback(input: Omit<FeedbackItem, "at" | "question"
 
 /** Оценку сняли (повторный клик) — запись «не нашёл» при этом остаётся только если была. */
 export async function clearFeedback(id: string) {
+  if (await db.hasAppTables()) return db.deleteRating(id);
   const cur = await kv.hget<FeedbackItem>(KEY, id);
   if (cur && cur.kind !== "miss") await kv.hdel(KEY, id);
 }
 
 export async function resolveFeedback(id: string, resolved: boolean) {
+  if (await db.hasAppTables()) return db.setResolved(id, resolved);
   const cur = await kv.hget<FeedbackItem>(KEY, id);
   if (cur) await kv.hset(KEY, id, { ...cur, resolved }, TTL_SEC);
 }
 
 export async function listFeedback(now = Date.now()): Promise<FeedbackItem[]> {
+  if (await db.hasAppTables()) return db.loadFeedback(new Date(now - TTL_SEC * 1000));
   const all = Object.values(await kv.hgetall<FeedbackItem>(KEY));
   return all.filter((x) => now - x.at < TTL_SEC * 1000).sort((a, b) => b.at - a.at);
 }
