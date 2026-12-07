@@ -23,9 +23,12 @@ import type {
   AttendanceSummary,
   CampusUser,
   FinanceStatus,
+  GradebookRow,
   GradeRecord,
   Lesson,
+  Marks,
   Room,
+  ScheduleChangeInput,
   StudentRisk,
   UniversityProvider,
 } from "./types";
@@ -503,6 +506,53 @@ export class PostgresProvider implements UniversityProvider {
       [user.groupCode ?? "", campusNow().date],
     );
     return rows.map((r) => ({ courseName: r.course_name, date: r.date, start: r.start, room: r.room, building: r.building }));
+  }
+
+  async getGradebook(group: string, course: string): Promise<GradebookRow[]> {
+    const rows = await this.q<{ id: string; full_name: string; rk1: string | null; rk2: string | null; exam: string | null }>(
+      `SELECT u.id::text AS id, u.full_name, g.rk1, g.rk2, g.exam
+         FROM ${this.s}.users u
+         LEFT JOIN ${this.s}.grades g ON g.user_id::text = u.id::text AND g.course_name = $2
+        WHERE u.group_code = $1 AND u.role = 'student' AND u.is_active
+        ORDER BY u.full_name`,
+      [group, course],
+    );
+    const num = (v: string | null) => (v === null ? null : Number(v));
+    return rows.map((r) => ({ studentId: r.id, name: r.full_name, rk1: num(r.rk1), rk2: num(r.rk2), exam: num(r.exam) }));
+  }
+
+  /** Запись идёт через функции схемы (db/migrations/003): приложение не знает устройства таблиц. */
+  async saveGrade(studentId: string, course: string, marks: Marks): Promise<void> {
+    await this.q(`SELECT ${this.s}.set_grade($1, $2, $3::numeric, $4::numeric, $5::numeric)`, [studentId, course, marks.rk1, marks.rk2, marks.exam]);
+  }
+
+  async listClassrooms(): Promise<string[]> {
+    const rows = await this.q<{ code: string }>(`SELECT code FROM ${this.s}.rooms WHERE code ~ '^[0-9]' ORDER BY code`);
+    return rows.map((r) => r.code);
+  }
+
+  async isRoomBusy(date: string, period: number, room: string, exceptGroup: string): Promise<boolean> {
+    const rows = await this.q(
+      `SELECT 1
+         FROM ${this.s}.schedule s
+         LEFT JOIN ${this.s}.schedule_changes c
+                ON c.group_code = s.group_code AND c.period = s.period AND c.change_date = $1::date
+        WHERE s.weekday = $2 AND (s.week_type = 'all' OR s.week_type = $3) AND s.period = $4
+          AND s.group_code <> $5
+          AND COALESCE(c.new_room, s.room) = $6
+          AND NOT COALESCE(c.is_cancelled, false)
+        LIMIT 1`,
+      [date, weekdayOf(date), weekParity(date), period, exceptGroup, room],
+    );
+    return rows.length > 0;
+  }
+
+  async saveScheduleChange(c: ScheduleChangeInput): Promise<void> {
+    await this.q(`SELECT ${this.s}.set_schedule_change($1, $2::date, $3::int, $4, $5::boolean, $6)`, [c.group, c.date, c.period, c.room, c.cancelled, c.note]);
+  }
+
+  async removeScheduleChange(date: string, group: string, period: number): Promise<void> {
+    await this.q(`SELECT ${this.s}.clear_schedule_change($1, $2::date, $3::int)`, [group, date, period]);
   }
 
   async getFinance(user: CampusUser): Promise<FinanceStatus | null> {

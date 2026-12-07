@@ -1,7 +1,7 @@
 "use client";
 
 import { AnimatePresence, motion } from "framer-motion";
-import {
+import { NotebookPen,
   BarChart3,
   MessageSquareWarning,
   Presentation,
@@ -245,6 +245,7 @@ export function Sidebar(p: Props) {
                   { href: "/achievements", icon: Trophy, title: t.ach.menu, desc: t.ach.menuDesc, tone: "from-orange-400 to-rose-500" },
                 ]
               : [
+                  { href: "/journal", icon: NotebookPen, title: t.journal.menu, desc: t.journal.menuDesc, tone: "from-emerald-500 to-teal-600" },
                   { href: "/attendance", icon: QrCode, title: t.qr.menu, desc: t.qr.menuDesc, tone: "from-indigo-500 to-indigo-700" },
                   { href: "/live", icon: Presentation, title: t.live.menu, desc: t.live.menuDesc, tone: "from-rose-500 via-amber-500 to-emerald-500" },
                   { href: "/analytics", icon: BarChart3, title: t.analytics.menu, desc: t.analytics.menuDesc, tone: "from-rose-500 to-orange-500" },

@@ -9,6 +9,7 @@ import { BELLS } from "@/lib/bells";
 import { kv, kvShared } from "@/lib/kv";
 import { BUILDINGS } from "./sku-data";
 import { matchRooms } from "./rooms-search";
+import { admissionRating, finalScore } from "@/lib/grading";
 import { addDays, campusNow, weekdayOf, weekParity } from "./time";
 import { buildAttendanceSummary, letterFromScore, semesterSummary } from "./attendance-math";
 import type {
@@ -20,9 +21,12 @@ import type {
   AttendanceSummary,
   CampusUser,
   FinanceStatus,
+  GradebookRow,
   GradeRecord,
   Lesson,
+  Marks,
   Room,
+  ScheduleChangeInput,
   StudentRisk,
   UniversityProvider,
 } from "./types";
@@ -382,10 +386,34 @@ export function assignments(): Assignment[] {
   ];
 }
 
-function lessonsFor(user: CampusUser, date: string): Lesson[] {
+/** Правки преподавателя в демо-режиме: хранятся поверх исходных данных в KV. */
+const GRADES_KEY = "demo:grades";
+const CHANGES_KEY = "demo:changes";
+type Change = { date: string; group: string; period: number; room?: string; building?: string; cancelled?: boolean; note: string | null; removed?: boolean };
+const changeKey = (c: { date: string; group: string; period: number }) => `${c.date}|${c.group}|${c.period}`;
+
+async function allChanges(): Promise<Change[]> {
+  const map = new Map<string, Change>(scheduleChanges().map((c) => [changeKey(c), c]));
+  for (const [k, v] of Object.entries(await kv.hgetall<Change>(CHANGES_KEY))) map.set(k, v);
+  return [...map.values()].filter((c) => !c.removed);
+}
+
+/** Баллы студента по дисциплине: исходные демо-значения или то, что выставил преподаватель. */
+async function marksOf(studentId: string): Promise<(courseName: string) => Marks> {
+  const saved = await kv.hgetall<Marks>(GRADES_KEY);
+  return (courseName) => {
+    const own = saved[`${studentId}|${courseName}`];
+    if (own) return own;
+    const base = GRADES_RAW.find((g) => g.courseName === courseName);
+    const physics = courseName === "Физика" ? PHYSICS_PROGRESS[studentId]?.rk1 : undefined;
+    return { rk1: physics ?? base?.rk1 ?? null, rk2: base?.rk2 ?? null, exam: null };
+  };
+}
+
+function lessonsFor(user: CampusUser, date: string, allDayChanges: Change[]): Lesson[] {
   const weekday = weekdayOf(date);
   const parity = weekParity(date);
-  const changes = scheduleChanges().filter((c) => c.date === date);
+  const changes = allDayChanges.filter((c) => c.date === date);
   const slots = SLOTS.filter((s) => {
     if (s.weekday !== weekday) return false;
     if (s.week && s.week !== "all" && s.week !== parity) return false;
@@ -427,7 +455,7 @@ export class DemoProvider implements UniversityProvider {
   }
 
   async getSchedule(user: CampusUser, date: string): Promise<Lesson[]> {
-    return lessonsFor(user, date);
+    return lessonsFor(user, date, await allChanges());
   }
 
   async getAttendance(user: CampusUser): Promise<AttendanceSummary[]> {
@@ -465,18 +493,20 @@ export class DemoProvider implements UniversityProvider {
       }
     }
 
+    const saved = await kv.hgetall<Marks>(GRADES_KEY);
     const taught = new Set(slots.map((s) => `${s.group}|${s.course}`));
     const students: StudentOutlookInput[] = GROUP_ATTENDANCE_RAW.filter((r) => taught.has(`${r.groupCode}|${r.courseName}`)).map((r) => {
       const rows = studentRows(r.id);
       const course = rows.find((x) => x.courseName === r.courseName)!;
       const sem = semesterSummary(rows);
       const p = PHYSICS_PROGRESS[r.id] ?? { rk1: 70, submitted: 1, overdue: 0 };
+      const marks = saved[`${r.id}|${r.courseName}`];
       return {
         studentName: r.studentName,
         groupCode: r.groupCode,
         courseName: r.courseName,
-        rk1: p.rk1,
-        rk2: null,
+        rk1: marks ? marks.rk1 : p.rk1,
+        rk2: marks ? marks.rk2 : null,
         absences: course.absences,
         held: course.held,
         semesterUnexcused: sem.unexcused,
@@ -550,11 +580,50 @@ export class DemoProvider implements UniversityProvider {
 
   async getGrades(user: CampusUser): Promise<GradeRecord[]> {
     if (user.role !== "student") return [];
+    const marks = await marksOf(user.id);
     return GRADES_RAW.map((g) => {
-      const admission = g.rk2 === null ? g.rk1 : Math.round(((g.rk1 + g.rk2) / 2) * 10) / 10;
-      const l = letterFromScore(admission);
-      return { ...g, admission, exam: null, total: null, letter: l?.letter ?? null, gpa: l?.gpa ?? null };
+      const { rk1, rk2, exam } = marks(g.courseName);
+      const admission = admissionRating(rk1, rk2);
+      const total = admission !== null && rk2 !== null && exam !== null ? finalScore(admission, exam) : null;
+      const l = letterFromScore(total ?? admission);
+      return { courseName: g.courseName, credits: g.credits, rk1, rk2, admission, exam, total, letter: l?.letter ?? null, gpa: l?.gpa ?? null };
     });
+  }
+
+  async getGradebook(group: string, course: string): Promise<GradebookRow[]> {
+    const rows = GROUP_ATTENDANCE_RAW.filter((s) => s.groupCode === group);
+    return Promise.all(rows.map(async (s) => ({ studentId: s.id, name: s.studentName, ...(await marksOf(s.id))(course) }))).then((r) =>
+      r.sort((a, b) => a.name.localeCompare(b.name, "ru")),
+    );
+  }
+
+  async saveGrade(studentId: string, course: string, marks: Marks): Promise<void> {
+    await kv.hset(GRADES_KEY, `${studentId}|${course}`, marks, LOG_TTL);
+  }
+
+  async listClassrooms(): Promise<string[]> {
+    return ROOMS.filter((r) => /^\d/.test(r.code)).map((r) => r.code).sort();
+  }
+
+  async isRoomBusy(date: string, period: number, room: string, exceptGroup: string): Promise<boolean> {
+    const changes = await allChanges();
+    return SLOTS.some((s) => {
+      if (s.group === exceptGroup || s.period !== period || s.weekday !== weekdayOf(date)) return false;
+      if (s.week && s.week !== "all" && s.week !== weekParity(date)) return false;
+      const c = changes.find((x) => x.date === date && x.group === s.group && x.period === period);
+      return !c?.cancelled && (c?.room ?? s.room) === room;
+    });
+  }
+
+  async saveScheduleChange(c: ScheduleChangeInput): Promise<void> {
+    const change: Change = { date: c.date, group: c.group, period: c.period, cancelled: c.cancelled, note: c.note };
+    if (c.room) Object.assign(change, { room: c.room, building: ROOMS.find((r) => r.code === c.room)?.building });
+    await kv.hset(CHANGES_KEY, changeKey(c), change, LOG_TTL);
+  }
+
+  async removeScheduleChange(date: string, group: string, period: number): Promise<void> {
+    // пометка, а не удаление: иначе вернулась бы встроенная демо-замена на эту же пару
+    await kv.hset(CHANGES_KEY, changeKey({ date, group, period }), { date, group, period, note: null, removed: true }, LOG_TTL);
   }
 
   async getAssignments(user: CampusUser): Promise<Assignment[]> {

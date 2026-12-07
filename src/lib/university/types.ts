@@ -168,6 +168,28 @@ export interface AttendanceRecord {
   missedHours: number;
 }
 
+/** Строка ведомости преподавателя. */
+export interface GradebookRow {
+  studentId: string;
+  name: string;
+  rk1: number | null;
+  rk2: number | null;
+  exam: number | null;
+}
+
+export type Marks = Pick<GradebookRow, "rk1" | "rk2" | "exam">;
+
+/** Замена или отмена пары на конкретную дату. */
+export interface ScheduleChangeInput {
+  date: string; // YYYY-MM-DD
+  group: string;
+  period: number;
+  cancelled: boolean;
+  /** новая аудитория или null — без замены */
+  room: string | null;
+  note: string | null;
+}
+
 export interface ProviderHealth {
   ok: boolean;
   provider: string;
@@ -176,6 +198,13 @@ export interface ProviderHealth {
 
 export interface UniversityProvider {
   readonly name: string;
+  // --- Журнал преподавателя (необязательно: без этих методов источник доступен только для чтения) ---
+  getGradebook?(group: string, course: string): Promise<GradebookRow[]>;
+  saveGrade?(studentId: string, course: string, marks: Marks): Promise<void>;
+  listClassrooms?(): Promise<string[]>;
+  isRoomBusy?(date: string, period: number, room: string, exceptGroup: string): Promise<boolean>;
+  saveScheduleChange?(change: ScheduleChangeInput): Promise<void>;
+  removeScheduleChange?(date: string, group: string, period: number): Promise<void>;
   /** Проверка логина и пароля по базе университета. null — неверные данные. */
   authenticate(email: string, password: string): Promise<CampusUser | null>;
   getSchedule(user: CampusUser, date: string): Promise<Lesson[]>;
