@@ -179,6 +179,15 @@ export interface GradebookRow {
 
 export type Marks = Pick<GradebookRow, "rk1" | "rk2" | "exam">;
 
+/** Одна запись истории оценки: что было и что стало. */
+export interface GradeChange {
+  at: string; // ISO
+  /** кто изменил; null — правка не из журнала */
+  by: string | null;
+  before: Marks;
+  after: Marks;
+}
+
 /** Замена или отмена пары на конкретную дату. */
 export interface ScheduleChangeInput {
   date: string; // YYYY-MM-DD
@@ -200,7 +209,9 @@ export interface UniversityProvider {
   readonly name: string;
   // --- Журнал преподавателя (необязательно: без этих методов источник доступен только для чтения) ---
   getGradebook?(group: string, course: string): Promise<GradebookRow[]>;
-  saveGrade?(studentId: string, course: string, marks: Marks): Promise<void>;
+  saveGrade?(studentId: string, course: string, marks: Marks, author: CampusUser): Promise<void>;
+  /** История изменений оценки, новые записи первыми. */
+  getGradeHistory?(studentId: string, course: string): Promise<GradeChange[]>;
   listClassrooms?(): Promise<string[]>;
   isRoomBusy?(date: string, period: number, room: string, exceptGroup: string): Promise<boolean>;
   saveScheduleChange?(change: ScheduleChangeInput): Promise<void>;

@@ -23,6 +23,7 @@ import type {
   AttendanceSummary,
   CampusUser,
   FinanceStatus,
+  GradeChange,
   GradebookRow,
   GradeRecord,
   Lesson,
@@ -522,8 +523,27 @@ export class PostgresProvider implements UniversityProvider {
   }
 
   /** Запись идёт через функции схемы (db/migrations/003): приложение не знает устройства таблиц. */
-  async saveGrade(studentId: string, course: string, marks: Marks): Promise<void> {
-    await this.q(`SELECT ${this.s}.set_grade($1, $2, $3::numeric, $4::numeric, $5::numeric)`, [studentId, course, marks.rk1, marks.rk2, marks.exam]);
+  async saveGrade(studentId: string, course: string, marks: Marks, author: CampusUser): Promise<void> {
+    await this.q(`SELECT ${this.s}.set_grade($1, $2, $3::numeric, $4::numeric, $5::numeric, $6)`, [studentId, course, marks.rk1, marks.rk2, marks.exam, author.id]);
+  }
+
+  async getGradeHistory(studentId: string, course: string): Promise<GradeChange[]> {
+    type Value = string | null;
+    const rows = await this.q<{ changed_at: Date | string; changed_by_name: Value; old_rk1: Value; old_rk2: Value; old_exam: Value; new_rk1: Value; new_rk2: Value; new_exam: Value }>(
+      `SELECT changed_at, changed_by_name, old_rk1, old_rk2, old_exam, new_rk1, new_rk2, new_exam
+         FROM ${this.s}.grade_history
+        WHERE user_id::text = $1 AND course_name = $2
+        ORDER BY id DESC
+        LIMIT 20`,
+      [studentId, course],
+    );
+    const num = (v: Value) => (v === null ? null : Number(v));
+    return rows.map((r) => ({
+      at: new Date(r.changed_at).toISOString(),
+      by: r.changed_by_name,
+      before: { rk1: num(r.old_rk1), rk2: num(r.old_rk2), exam: num(r.old_exam) },
+      after: { rk1: num(r.new_rk1), rk2: num(r.new_rk2), exam: num(r.new_exam) },
+    }));
   }
 
   async listClassrooms(): Promise<string[]> {

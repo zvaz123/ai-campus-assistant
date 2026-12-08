@@ -206,6 +206,8 @@ export async function seed(client: SeedClient, reset = false): Promise<void> {
     }
   }
 
+  // начальные оценки из наполнения — не «изменения»
+  await client.query("DELETE FROM uni.grade_history");
   await client.query("COMMIT");
   } catch (e) {
     await client.query("ROLLBACK");

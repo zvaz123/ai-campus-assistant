@@ -1,7 +1,7 @@
 /** Журнал преподавателя: права и правила — одинаковые для демо-данных и PostgreSQL. */
 import { PGlite } from "@electric-sql/pglite";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { changeLesson, gradebook, restoreLesson, setGrade, teachingUnits, upcomingLessons } from "@/lib/journal";
+import { changeLesson, gradebook, gradeHistory, restoreLesson, setGrade, teachingUnits, upcomingLessons } from "@/lib/journal";
 import { DemoProvider } from "@/lib/university/demo";
 import type { CampusUser, UniversityProvider } from "@/lib/university/types";
 // @ts-expect-error — служебный .mjs без типов
@@ -51,6 +51,19 @@ describe.each(["demo", "postgres"])("журнал: %s", (name) => {
     await setGrade(p, teacher, { ...physics, rk1: 80, rk2: 90, exam: 95 });
     const g = (await p.getGrades(student)).find((x) => x.courseName === "Физика");
     expect(g).toMatchObject({ rk1: 80, rk2: 90, exam: 95, total: 90, letter: "A-" });
+  });
+
+  it("в истории видно, кто и что изменил; сохранение без изменений не записывается", async () => {
+    const history = () => gradeHistory(p, teacher, "ИС-22", "Физика", physics.studentId);
+    await setGrade(p, teacher, { ...physics, rk1: 70, rk2: 90, exam: 95 });
+    const [last] = await history();
+    expect(last).toMatchObject({ by: teacher.fullName, before: { rk1: 80, rk2: 90, exam: 95 }, after: { rk1: 70, rk2: 90, exam: 95 } });
+
+    const count = (await history()).length;
+    await setGrade(p, teacher, { ...physics, rk1: 70, rk2: 90, exam: 95 });
+    expect(await history()).toHaveLength(count);
+
+    await expect(gradeHistory(p, teacher, "ИС-22", "Физика", "demo-student-5")).rejects.toThrow("not_your_group");
   });
 
   it("экзамен без допуска не ставится", async () => {

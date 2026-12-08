@@ -21,6 +21,7 @@ import type {
   AttendanceSummary,
   CampusUser,
   FinanceStatus,
+  GradeChange,
   GradebookRow,
   GradeRecord,
   Lesson,
@@ -389,6 +390,7 @@ export function assignments(): Assignment[] {
 /** Правки преподавателя в демо-режиме: хранятся поверх исходных данных в KV. */
 const GRADES_KEY = "demo:grades";
 const CHANGES_KEY = "demo:changes";
+const HISTORY_KEY = "demo:grade-history";
 type Change = { date: string; group: string; period: number; room?: string; building?: string; cancelled?: boolean; note: string | null; removed?: boolean };
 const changeKey = (c: { date: string; group: string; period: number }) => `${c.date}|${c.group}|${c.period}`;
 
@@ -597,8 +599,17 @@ export class DemoProvider implements UniversityProvider {
     );
   }
 
-  async saveGrade(studentId: string, course: string, marks: Marks): Promise<void> {
-    await kv.hset(GRADES_KEY, `${studentId}|${course}`, marks, LOG_TTL);
+  async saveGrade(studentId: string, course: string, marks: Marks, author: CampusUser): Promise<void> {
+    const key = `${studentId}|${course}`;
+    const { rk1, rk2, exam } = (await marksOf(studentId))(course);
+    await kv.hset(GRADES_KEY, key, marks, LOG_TTL);
+    if (rk1 === marks.rk1 && rk2 === marks.rk2 && exam === marks.exam) return;
+    const entry: GradeChange = { at: new Date().toISOString(), by: author.fullName, before: { rk1, rk2, exam }, after: marks };
+    await kv.hset(HISTORY_KEY, key, [entry, ...(await this.getGradeHistory(studentId, course))].slice(0, 20), LOG_TTL);
+  }
+
+  async getGradeHistory(studentId: string, course: string): Promise<GradeChange[]> {
+    return (await kv.hgetall<GradeChange[]>(HISTORY_KEY))[`${studentId}|${course}`] ?? [];
   }
 
   async listClassrooms(): Promise<string[]> {

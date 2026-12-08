@@ -107,7 +107,7 @@ npm start                        # или: NEXT_OUTPUT=standalone npm run build 
 | 8 | `rooms` | аудитории и службы | `code, building, floor, description, map_url, aliases` |
 | 9 | `finance` | оплата обучения | `user_id, payment_type ('grant'/'paid'), contract_amount, paid_amount, next_due_date, currency` |
 
-Своя нормализованная база (30 таблиц, VIEW контракта, демо-данные) уже есть: `db/migrations`, `npm run db:migrate`, `npm run db:seed`.
+Своя нормализованная база (31 таблица, VIEW контракта, демо-данные) уже есть: `db/migrations`, `npm run db:migrate`, `npm run db:seed`.
 Описание и ER-диаграмма — [docs/database.md](docs/database.md), серверные методы — [docs/api.md](docs/api.md).
 
 Выберите вариант:

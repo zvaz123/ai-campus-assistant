@@ -18,7 +18,7 @@ PostgreSQL (в продакшене — Neon). Две схемы:
 | Корпуса | `buildings`, `building_aliases`, `rooms`, `room_aliases` |
 | Люди | `users`, `students`, `teachers` |
 | Учебный процесс | `courses`, `group_courses` (учебный план), `bells`, `schedule_slots`, `schedule_changes`, `exams` |
-| Успеваемость | `attendance`, `grades`, `assignments`, `assignment_materials`, `submissions` |
+| Успеваемость | `attendance`, `grades`, `grade_history`, `assignments`, `assignment_materials`, `submissions` |
 | Оплата | `contracts`, `payments` |
 | Данные приложения | `answer_feedback`, `answer_feedback_sources`, `polls`, `poll_questions`, `poll_options`, `poll_participants`, `poll_answers` |
 
@@ -40,6 +40,7 @@ PostgreSQL (в продакшене — Neon). Две схемы:
 - `UNIQUE` в расписании: группа, преподаватель и аудитория не могут быть заняты дважды в одно время.
 - Расписание, задания и экзамены ссылаются на пару «группа + дисциплина» из учебного плана.
 - Журнал преподавателя пишет через функции `campus.set_grade`, `campus.set_schedule_change`, `campus.clear_schedule_change`.
+- Каждое изменение оценки триггер записывает в `uni.grade_history`: кто, когда, что было и что стало.
 - Триггеры `INSTEAD OF` на `campus.attendance`: отметка по QR-коду пишется через представление.
 
 ## ER-диаграмма
@@ -58,6 +59,7 @@ erDiagram
   buildings ||--o{ rooms : "building_id"
   contracts ||--o{ payments : "student_id"
   courses ||--o{ attendance : "course_id"
+  courses ||--o{ grade_history : "course_id"
   courses ||--o{ grades : "course_id"
   courses ||--o{ group_courses : "course_id"
   courses |o--o{ schedule_changes : "new_course_id"
@@ -78,6 +80,7 @@ erDiagram
   rooms ||--o{ schedule_slots : "room_id"
   students ||--o{ attendance : "student_id"
   students ||--o{ contracts : "student_id"
+  students ||--o{ grade_history : "student_id"
   students ||--o{ grades : "student_id"
   students ||--o{ submissions : "student_id"
   study_groups ||--o{ group_courses : "group_id"
@@ -86,6 +89,7 @@ erDiagram
   teachers ||--o{ assignments : "teacher_id"
   teachers |o--o{ schedule_changes : "new_teacher_id"
   teachers ||--o{ schedule_slots : "teacher_id"
+  users |o--o{ grade_history : "changed_by"
   users ||--o{ polls : "teacher_id"
   users ||--o{ students : "user_id"
   users |o--o{ teachers : "user_id"
@@ -299,6 +303,19 @@ erDiagram
     smallint option FK
     integer answer_ms
     smallint points
+  }
+  grade_history {
+    integer id PK
+    text student_id FK
+    integer course_id FK
+    text changed_by FK
+    timestamp_with_time_zone changed_at
+    numeric old_rk1
+    numeric old_rk2
+    numeric old_exam
+    numeric new_rk1
+    numeric new_rk2
+    numeric new_exam
   }
 ```
 <!-- /erd -->

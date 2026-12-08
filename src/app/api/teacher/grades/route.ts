@@ -1,20 +1,23 @@
 import { NextResponse } from "next/server";
 import { z } from "zod";
-import { gradebook, setGrade, teachingUnits } from "@/lib/journal";
+import { gradebook, gradeHistory, setGrade, teachingUnits } from "@/lib/journal";
 import { getProvider } from "@/lib/university";
 import { asTeacher } from "../guard";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
-/** GET — группы и дисциплины преподавателя; с ?group=&course= — ведомость. */
+/** GET — группы и дисциплины преподавателя; с ?group=&course= — ведомость; ещё с &student= — история оценки. */
 export async function GET(req: Request) {
   const q = new URL(req.url).searchParams;
   const group = q.get("group");
   const course = q.get("course");
-  return asTeacher(async (teacher) =>
-    group && course ? { rows: await gradebook(getProvider(), teacher, group, course) } : { units: await teachingUnits(getProvider(), teacher) },
-  );
+  const student = q.get("student");
+  return asTeacher(async (teacher) => {
+    if (!group || !course) return { units: await teachingUnits(getProvider(), teacher) };
+    if (student) return { history: await gradeHistory(getProvider(), teacher, group, course, student) };
+    return { rows: await gradebook(getProvider(), teacher, group, course) };
+  });
 }
 
 const mark = z.number().min(0).max(100).nullable();

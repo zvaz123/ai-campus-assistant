@@ -1,10 +1,10 @@
 "use client";
 
-import { Check, LoaderCircle } from "lucide-react";
+import { Check, History, LoaderCircle } from "lucide-react";
 import { useEffect, useState } from "react";
 import { admissionRating, finalScore, letterFor } from "@/lib/grading";
 import { useI18n } from "@/lib/i18n/provider";
-import type { GradebookRow } from "@/lib/university/types";
+import type { GradeChange, GradebookRow, Marks } from "@/lib/university/types";
 import { call, card, field, useErrorText } from "./api";
 
 type Unit = { group: string; course: string };
@@ -95,6 +95,13 @@ function Row({ row, unit }: { row: GradebookRow; unit: Unit }) {
   const [busy, setBusy] = useState(false);
   const [done, setDone] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  /** null — история свёрнута */
+  const [history, setHistory] = useState<GradeChange[] | null>(null);
+
+  const loadHistory = () =>
+    call<{ history: GradeChange[] }>(`/api/teacher/grades?${new URLSearchParams({ ...unit, student: row.studentId })}`)
+      .then((d) => setHistory(d.history))
+      .catch((e) => setError(errorText(e)));
 
   const dirty = (["rk1", "rk2", "exam"] as const).some((k) => draft[k] !== saved[k]);
   const rk1 = parse(draft.rk1);
@@ -112,6 +119,7 @@ function Row({ row, unit }: { row: GradebookRow; unit: Unit }) {
       await call("/api/teacher/grades", "PUT", { ...unit, studentId: row.studentId, rk1, rk2, exam });
       setSaved(draft);
       setDone(true);
+      if (history) await loadHistory();
     } catch (err) {
       setError(errorText(err));
     } finally {
@@ -152,12 +160,53 @@ function Row({ row, unit }: { row: GradebookRow; unit: Unit }) {
         >
           {busy ? <LoaderCircle className="h-4 w-4 animate-spin" /> : done && !dirty ? <><Check className="h-4 w-4" /> {j.saved}</> : j.save}
         </button>
+        <button
+          type="button"
+          onClick={() => (history ? setHistory(null) : loadHistory())}
+          aria-expanded={!!history}
+          aria-label={`${j.history} — ${row.name}`}
+          title={j.history}
+          className={`inline-flex h-9 w-9 items-center justify-center rounded-lg border transition ${history ? "border-emerald-600 text-emerald-600" : "border-slate-200 text-slate-500 hover:bg-slate-50 dark:border-white/10 dark:hover:bg-white/5"}`}
+        >
+          <History className="h-4 w-4" />
+        </button>
       </form>
+      {history ? <Changes items={history} /> : null}
       {error ? (
         <p role="alert" className="mt-2 text-[13px] text-rose-600 dark:text-rose-400">
           {error}
         </p>
       ) : null}
     </li>
+  );
+}
+
+function Changes({ items }: { items: GradeChange[] }) {
+  const { t, locale } = useI18n();
+  const j = t.journal;
+  const when = new Intl.DateTimeFormat(locale === "en" ? "en-GB" : locale === "kk" ? "kk-KZ" : "ru-RU", { dateStyle: "short", timeStyle: "short", timeZone: "Asia/Almaty" });
+  const changed = (before: Marks, after: Marks) =>
+    (["rk1", "rk2", "exam"] as const)
+      .filter((k) => before[k] !== after[k])
+      .map((k) => `${j[k]}: ${before[k] ?? "—"} → ${after[k] ?? "—"}`)
+      .join(" · ");
+
+  return (
+    <div className="mt-2 border-t border-slate-200/80 pt-2 text-[13px] dark:border-white/10">
+      {items.length ? (
+        <ul className="space-y-1">
+          {items.map((c) => (
+            <li key={c.at} className="flex flex-wrap justify-between gap-x-3">
+              <span className="font-semibold tabular-nums">{changed(c.before, c.after)}</span>
+              <span className="text-slate-500">
+                {c.by ?? "—"}, {when.format(new Date(c.at))}
+              </span>
+            </li>
+          ))}
+        </ul>
+      ) : (
+        <p className="text-slate-500">{j.noHistory}</p>
+      )}
+    </div>
   );
 }

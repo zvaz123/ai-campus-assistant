@@ -5,7 +5,7 @@
 import "server-only";
 import { admissionRating, MIN_ADMISSION } from "@/lib/grading";
 import { addDays, campusNow } from "@/lib/university/time";
-import type { CampusUser, GradebookRow, Lesson, Marks, ScheduleChangeInput, UniversityProvider } from "@/lib/university/types";
+import type { CampusUser, GradeChange, GradebookRow, Lesson, Marks, ScheduleChangeInput, UniversityProvider } from "@/lib/university/types";
 
 /** на сколько дней вперёд можно переносить и отменять пары */
 export const HORIZON_DAYS = 14;
@@ -61,17 +61,26 @@ export async function gradebook(provider: UniversityProvider, teacher: CampusUse
   return need(provider, "getGradebook")(group, course);
 }
 
+async function assertStudent(provider: UniversityProvider, teacher: CampusUser, group: string, course: string, studentId: string) {
+  const rows = await gradebook(provider, teacher, group, course);
+  if (!rows.some((r) => r.studentId === studentId)) throw new JournalRefusal("not_your_group");
+}
+
+export async function gradeHistory(provider: UniversityProvider, teacher: CampusUser, group: string, course: string, studentId: string): Promise<GradeChange[]> {
+  await assertStudent(provider, teacher, group, course, studentId);
+  return need(provider, "getGradeHistory")(studentId, course);
+}
+
 export async function setGrade(
   provider: UniversityProvider,
   teacher: CampusUser,
   input: { group: string; course: string; studentId: string } & Marks,
 ): Promise<void> {
-  const rows = await gradebook(provider, teacher, input.group, input.course);
-  if (!rows.some((r) => r.studentId === input.studentId)) throw new JournalRefusal("not_your_group");
+  await assertStudent(provider, teacher, input.group, input.course, input.studentId);
   const { rk1, rk2, exam } = input;
   // к экзамену допускают только с обоими рубежными контролями и рейтингом допуска не ниже 50
   if (exam !== null && (rk1 === null || rk2 === null || admissionRating(rk1, rk2)! < MIN_ADMISSION)) throw new JournalRefusal("not_admitted");
-  await need(provider, "saveGrade")(input.studentId, input.course, { rk1, rk2, exam });
+  await need(provider, "saveGrade")(input.studentId, input.course, { rk1, rk2, exam }, teacher);
 }
 
 async function findLesson(provider: UniversityProvider, teacher: CampusUser, date: string, group: string, period: number): Promise<Lesson> {
