@@ -35,7 +35,7 @@ import { useI18n } from "@/lib/i18n/provider";
 import type { CampusUser } from "@/lib/university/types";
 import { EngineSelector } from "./engine-switch";
 import { groupChats, type ChatSession } from "./history";
-import { MODULE_ICONS, MODULE_TONES, modulesFor } from "./modules";
+import { MODULE_ICONS, modulesFor } from "./modules";
 import type { NotifyState } from "./use-notifications";
 
 export function initials(name: string) {
@@ -67,7 +67,7 @@ interface Props {
   install: { mode: "prompt" | "ios" | null; install: () => void };
 }
 
-const sectionTitle = "mb-1.5 px-1 text-[11.5px] font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-500";
+const sectionTitle = "mb-1.5 px-1 text-xs font-semibold uppercase tracking-wider text-slate-600 dark:text-slate-400";
 
 function HistoryItem({
   chat,
@@ -107,7 +107,7 @@ function HistoryItem({
           onKeyDown={(e) => e.key === "Escape" && setEditing(false)}
           onBlur={() => setEditing(false)}
           aria-label={t.chat.rename}
-          className="min-w-0 flex-1 bg-transparent px-1 py-1 text-[13.5px] outline-none"
+          className="min-w-0 flex-1 bg-transparent px-1 py-1 text-xs outline-none"
         />
         <button type="submit" onMouseDown={(e) => e.preventDefault()} aria-label={t.chat.rename} className="inline-flex h-8 w-8 items-center justify-center rounded-md text-indigo-600 hover:bg-indigo-50 dark:text-indigo-300 dark:hover:bg-white/5">
           <Check className="h-4 w-4" />
@@ -122,7 +122,7 @@ function HistoryItem({
         active ? "bg-white shadow-sm ring-1 ring-slate-200 dark:bg-white/[0.07] dark:ring-white/10" : "hover:bg-white/70 dark:hover:bg-white/5"
       }`}
     >
-      {active ? <span aria-hidden className="absolute inset-y-2 left-0 w-[3px] rounded-full bg-gradient-to-b from-indigo-500 to-mint-400" /> : null}
+      {active ? <span aria-hidden className="absolute inset-y-2 left-0 w-[3px] rounded-full bg-indigo-600" /> : null}
       <button
         type="button"
         disabled={disabled}
@@ -131,7 +131,7 @@ function HistoryItem({
         className="flex min-w-0 flex-1 items-center gap-2.5 py-2 pl-3 pr-1 text-left disabled:opacity-60"
       >
         <MessageSquare className={`h-4 w-4 shrink-0 ${active ? "text-indigo-500" : "text-slate-400"}`} aria-hidden />
-        <span className={`truncate text-[13.5px] ${active ? "font-medium text-slate-900 dark:text-white" : "text-slate-700 dark:text-slate-300"}`}>{chat.title}</span>
+        <span className={`truncate text-xs ${active ? "font-medium text-slate-900 dark:text-white" : "text-slate-700 dark:text-slate-300"}`}>{chat.title}</span>
       </button>
       <span className="flex shrink-0 items-center pr-1 opacity-100 transition sm:opacity-0 sm:group-focus-within:opacity-100 sm:group-hover:opacity-100">
         <button
@@ -142,7 +142,7 @@ function HistoryItem({
           }}
           aria-label={t.chat.rename}
           title={t.chat.rename}
-          className="inline-flex h-8 w-8 items-center justify-center rounded-md text-slate-400 hover:bg-slate-100 hover:text-slate-700 dark:hover:bg-white/10 dark:hover:text-slate-200"
+          className="inline-flex h-8 w-8 items-center justify-center rounded-md text-slate-600 dark:text-slate-400 hover:bg-slate-100 hover:text-slate-700 dark:hover:bg-white/10 dark:hover:text-slate-200"
         >
           <Pencil className="h-3.5 w-3.5" />
         </button>
@@ -151,7 +151,7 @@ function HistoryItem({
           onClick={() => window.confirm(t.chat.removeConfirm) && onDelete()}
           aria-label={t.chat.remove}
           title={t.chat.remove}
-          className="inline-flex h-8 w-8 items-center justify-center rounded-md text-slate-400 hover:bg-red-50 hover:text-red-600 dark:hover:bg-red-500/10 dark:hover:text-red-300"
+          className="inline-flex h-8 w-8 items-center justify-center rounded-md text-slate-600 dark:text-slate-400 hover:bg-red-50 hover:text-red-600 dark:hover:bg-red-500/10 dark:hover:text-red-300"
         >
           <Trash2 className="h-3.5 w-3.5" />
         </button>
@@ -180,7 +180,7 @@ export function Sidebar(p: Props) {
             type="button"
             onClick={onClose}
             aria-label={t.common.close}
-            className="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-lg text-slate-500 hover:bg-slate-100 dark:hover:bg-white/5"
+            className="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-lg text-slate-600 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-white/5"
           >
             <X className="h-5 w-5" />
           </button>
@@ -205,7 +205,7 @@ export function Sidebar(p: Props) {
             <div className="space-y-3">
               {groups.map((g) => (
                 <div key={g.key}>
-                  <p className="mb-1 px-1 text-[11px] font-medium text-slate-400 dark:text-slate-500">{groupLabel[g.key]}</p>
+                  <p className="mb-1 px-1 text-xs font-medium text-slate-600 dark:text-slate-400">{groupLabel[g.key]}</p>
                   <ul className="space-y-0.5">
                     <AnimatePresence initial={false}>
                       {g.items.map((c) => (
@@ -226,7 +226,7 @@ export function Sidebar(p: Props) {
               ))}
             </div>
           ) : (
-            <p className="px-1 text-[12.5px] text-slate-400 dark:text-slate-500">{t.chat.historyEmpty}</p>
+            <p className="px-1 text-xs text-slate-600 dark:text-slate-400">{t.chat.historyEmpty}</p>
           )}
         </section>
 
@@ -240,29 +240,29 @@ export function Sidebar(p: Props) {
           <ul className="space-y-1.5">
             {(user.role === "student"
               ? [
-                  { href: "/gpa", icon: Calculator, title: t.gpa.menu, desc: t.gpa.menuDesc, tone: "from-indigo-500 to-mint-500" },
-                  { href: "/planner", icon: CalendarDays, title: t.planner.menu, desc: t.planner.menuDesc, tone: "from-sky-500 to-indigo-600" },
-                  { href: "/achievements", icon: Trophy, title: t.ach.menu, desc: t.ach.menuDesc, tone: "from-orange-400 to-rose-500" },
+                  { href: "/gpa", icon: Calculator, title: t.gpa.menu, desc: t.gpa.menuDesc },
+                  { href: "/planner", icon: CalendarDays, title: t.planner.menu, desc: t.planner.menuDesc },
+                  { href: "/achievements", icon: Trophy, title: t.ach.menu, desc: t.ach.menuDesc },
                 ]
               : [
-                  { href: "/journal", icon: NotebookPen, title: t.journal.menu, desc: t.journal.menuDesc, tone: "from-emerald-500 to-teal-600" },
-                  { href: "/attendance", icon: QrCode, title: t.qr.menu, desc: t.qr.menuDesc, tone: "from-indigo-500 to-indigo-700" },
-                  { href: "/live", icon: Presentation, title: t.live.menu, desc: t.live.menuDesc, tone: "from-rose-500 via-amber-500 to-emerald-500" },
-                  { href: "/analytics", icon: BarChart3, title: t.analytics.menu, desc: t.analytics.menuDesc, tone: "from-rose-500 to-orange-500" },
-                  { href: "/review", icon: MessageSquareWarning, title: t.review.menu, desc: t.review.menuDesc, tone: "from-amber-500 to-rose-500" },
-                  { href: "/quiz-gen", icon: Wand2, title: t.quiz.menu, desc: t.quiz.menuDesc, tone: "from-fuchsia-500 to-violet-600" },
+                  { href: "/journal", icon: NotebookPen, title: t.journal.menu, desc: t.journal.menuDesc },
+                  { href: "/attendance", icon: QrCode, title: t.qr.menu, desc: t.qr.menuDesc },
+                  { href: "/live", icon: Presentation, title: t.live.menu, desc: t.live.menuDesc },
+                  { href: "/analytics", icon: BarChart3, title: t.analytics.menu, desc: t.analytics.menuDesc },
+                  { href: "/review", icon: MessageSquareWarning, title: t.review.menu, desc: t.review.menuDesc },
+                  { href: "/quiz-gen", icon: Wand2, title: t.quiz.menu, desc: t.quiz.menuDesc },
                 ]
-            ).map(({ href, icon: Icon, title, desc, tone }) => (
+            ).map(({ href, icon: Icon, title, desc }) => (
               <li key={href}>
-                <Link href={href} className="group flex items-center gap-3 rounded-xl px-2 py-2 transition hover:bg-white hover:shadow-sm dark:hover:bg-white/5">
-                  <span className={`inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-gradient-to-br text-white shadow-md transition-transform group-hover:scale-110 ${tone}`}>
+                <Link href={href} className="group flex items-center gap-3 rounded-xl px-2 py-2 transition hover:bg-white dark:hover:bg-white/5">
+                  <span className="inline-flex h-8 w-6 shrink-0 items-center justify-center text-indigo-600 dark:text-indigo-300">
                     <Icon className="h-4 w-4" aria-hidden />
                   </span>
                   <span className="min-w-0 flex-1">
                     <span className="block text-sm font-medium text-slate-800 dark:text-slate-200">{title}</span>
-                    <span className="block truncate text-[12.5px] text-slate-500 dark:text-slate-400">{desc}</span>
+                    <span className="block truncate text-xs text-slate-600 dark:text-slate-400">{desc}</span>
                   </span>
-                  <ChevronRight className="h-4 w-4 shrink-0 text-slate-400 transition group-hover:translate-x-0.5" aria-hidden />
+                  <ChevronRight className="h-4 w-4 shrink-0 text-slate-600 dark:text-slate-400 transition group-hover:translate-x-0.5" aria-hidden />
                 </Link>
               </li>
             ))}
@@ -281,14 +281,14 @@ export function Sidebar(p: Props) {
                     type="button"
                     disabled={busy}
                     onClick={() => onAsk(m.query)}
-                    className="group flex w-full items-center gap-3 rounded-xl px-2 py-2 text-left transition hover:bg-white hover:shadow-sm disabled:opacity-60 dark:hover:bg-white/5"
+                    className="group flex w-full items-center gap-3 rounded-xl px-2 py-2 text-left transition hover:bg-white disabled:opacity-60 dark:hover:bg-white/5"
                   >
-                    <span className={`inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-lg shadow-md transition-transform group-hover:scale-110 ${MODULE_TONES[key].icon}`}>
+                    <span className="inline-flex h-8 w-6 shrink-0 items-center justify-center text-indigo-600 dark:text-indigo-300">
                       <Icon className="h-4 w-4" aria-hidden />
                     </span>
                     <span className="min-w-0">
                       <span className="block text-sm font-medium text-slate-800 dark:text-slate-200">{m.title}</span>
-                      <span className="block text-[12.5px] leading-snug text-slate-500 dark:text-slate-400">{m.desc}</span>
+                      <span className="block text-xs leading-snug text-slate-600 dark:text-slate-400">{m.desc}</span>
                     </span>
                   </button>
                 </li>
@@ -304,13 +304,13 @@ export function Sidebar(p: Props) {
             <button
               type="button"
               onClick={() => (install.mode === "prompt" ? install.install() : setIosHint((v) => !v))}
-              className="flex h-10 w-full items-center justify-center gap-2 rounded-lg bg-gradient-to-r from-indigo-500 to-indigo-700 px-3 text-[13.5px] font-semibold text-white shadow-md shadow-indigo-600/25 transition hover:shadow-lg hover:shadow-indigo-500/30"
+              className="flex h-10 w-full items-center justify-center gap-2 rounded-lg bg-indigo-600 px-3 text-xs font-semibold text-white transition"
             >
               <Download className="h-4 w-4" aria-hidden />
               {t.chat.install}
             </button>
             {iosHint ? (
-              <p className="mt-2 flex items-center gap-1.5 rounded-lg bg-indigo-50 px-3 py-2 text-[12.5px] text-indigo-800 dark:bg-indigo-500/10 dark:text-indigo-200">
+              <p className="mt-2 flex items-center gap-1.5 rounded-lg bg-indigo-50 px-3 py-2 text-xs text-indigo-800 dark:bg-indigo-500/10 dark:text-indigo-200">
                 <Share className="h-3.5 w-3.5 shrink-0" aria-hidden /> {t.chat.installIos}
               </p>
             ) : null}
@@ -318,19 +318,19 @@ export function Sidebar(p: Props) {
         ) : null}
 
         {demo ? (
-          <p className="flex items-center gap-2 rounded-lg bg-amber-50 px-3 py-2 text-[12.5px] font-medium text-amber-800 dark:bg-amber-400/10 dark:text-amber-200">
+          <p className="flex items-center gap-2 rounded-lg bg-amber-50 px-3 py-2 text-xs font-medium text-amber-800 dark:bg-amber-400/10 dark:text-amber-200">
             <Database className="h-4 w-4 shrink-0" aria-hidden />
             {t.chat.demoNotice}
           </p>
         ) : null}
 
         <div className="flex items-center gap-3 px-1">
-          <span className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-gradient-to-br from-indigo-500 to-indigo-700 text-sm font-semibold text-white shadow-md shadow-indigo-600/30 ring-2 ring-mint-300/70 ring-offset-2 ring-offset-white dark:ring-offset-slate-950">
+          <span className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-indigo-600 text-sm font-semibold text-white ring-2 ring-mint-300/70 ring-offset-2 ring-offset-white dark:ring-offset-slate-950">
             {initials(user.fullName)}
           </span>
           <div className="min-w-0 flex-1 leading-tight">
             <p className="truncate text-sm font-semibold text-slate-900 dark:text-slate-100">{user.fullName}</p>
-            <p className="truncate text-[12.5px] text-slate-500 dark:text-slate-400">
+            <p className="truncate text-xs text-slate-600 dark:text-slate-400">
               {roleLabel}
               {user.groupCode ? ` · ${t.common.group} ${user.groupCode}` : ""}
             </p>
@@ -346,7 +346,7 @@ export function Sidebar(p: Props) {
               className={`relative inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-lg transition ${
                 notify.state === "on"
                   ? "bg-indigo-50 text-indigo-600 dark:bg-indigo-500/15 dark:text-indigo-300"
-                  : "text-slate-500 hover:bg-slate-100 hover:text-slate-800 disabled:opacity-50 dark:text-slate-400 dark:hover:bg-white/5 dark:hover:text-slate-200"
+                  : "text-slate-600 hover:bg-slate-100 hover:text-slate-800 disabled:opacity-50 dark:text-slate-400 dark:hover:bg-white/5 dark:hover:text-slate-200"
               }`}
             >
               {notify.state === "on" ? <BellRing className="h-[18px] w-[18px]" /> : notify.state === "denied" ? <BellOff className="h-[18px] w-[18px]" /> : <Bell className="h-[18px] w-[18px]" />}

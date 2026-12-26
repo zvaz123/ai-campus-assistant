@@ -17,15 +17,15 @@ const plain = (s: string) => s.replace(/\*\*|__|`/g, "").replace(/\s*\[\d+\]/g, 
 
 function Kpi({ icon: Icon, label, value, sub, tone }: { icon: typeof ThumbsUp; label: string; value: string; sub?: string; tone: string }) {
   return (
-    <div className="rounded-2xl border border-slate-200/80 bg-white/80 p-4 shadow-sm backdrop-blur-md dark:border-white/10 dark:bg-slate-900/60">
-      <div className="flex items-center gap-2 text-[13px] font-medium text-slate-500 dark:text-slate-400">
+    <div className="rounded-2xl border border-slate-200/80 bg-white p-4 shadow-sm dark:border-white/10 dark:bg-slate-900/60">
+      <div className="flex items-center gap-2 text-xs font-medium text-slate-600 dark:text-slate-400">
         <span className={`inline-flex h-7 w-7 items-center justify-center rounded-lg ${tone}`}>
           <Icon className="h-4 w-4" />
         </span>
         {label}
       </div>
       <p className="mt-2 text-3xl font-bold tabular-nums tracking-tight">{value}</p>
-      {sub ? <p className="text-[12px] text-slate-500">{sub}</p> : null}
+      {sub ? <p className="text-xs text-slate-600 dark:text-slate-400">{sub}</p> : null}
     </div>
   );
 }
@@ -64,12 +64,7 @@ export function AnswerReview() {
   const maxTopic = Math.max(1, ...(s?.byIntent ?? []).map((x) => x.up + x.down + x.miss));
 
   return (
-    <div className="relative isolate min-h-dvh overflow-hidden bg-white text-slate-900 dark:bg-[#060b18] dark:text-slate-100">
-      <div aria-hidden className="pointer-events-none absolute inset-0 -z-10 overflow-hidden">
-        <div className="absolute -left-[10%] -top-[15%] h-[520px] w-[520px] animate-aurora rounded-full bg-amber-300/20 blur-[110px] dark:bg-amber-500/10" />
-        <div className="absolute -right-[10%] top-[30%] h-[420px] w-[420px] animate-aurora-slow rounded-full bg-indigo-400/25 blur-[110px] dark:bg-indigo-600/20" />
-        <div className="bg-grid absolute inset-0" />
-      </div>
+    <div className="relative isolate min-h-dvh overflow-hidden stone bg-white text-slate-900 dark:bg-[#060b18] dark:text-slate-100">
       <header className="sticky top-0 z-10 flex h-16 items-center gap-3 border-b border-slate-200/70 bg-white/60 px-3 backdrop-blur-xl dark:border-white/10 dark:bg-slate-950/50 sm:px-6">
         <Link href="/chat" className="inline-flex h-10 items-center gap-1.5 rounded-lg px-2 text-sm font-medium text-slate-600 hover:bg-slate-100 dark:text-slate-300 dark:hover:bg-white/5">
           <ArrowLeft className="h-4 w-4" /> <span className="hidden sm:inline">{t.gpa.back}</span>
@@ -82,12 +77,12 @@ export function AnswerReview() {
 
       <main className="mx-auto w-full max-w-4xl px-4 py-8 sm:px-6">
         <div className="flex items-center gap-4">
-          <span className="inline-flex h-14 w-14 shrink-0 items-center justify-center rounded-2xl bg-gradient-to-br from-amber-500 to-rose-500 text-white shadow-lg shadow-amber-500/30">
+          <span className="gem inline-flex h-16 w-16 shrink-0 items-center justify-center text-white">
             <MessageSquareWarning className="h-7 w-7" />
           </span>
           <div className="min-w-0">
-            <h1 className="text-2xl font-bold tracking-tight sm:text-3xl">{r.title}</h1>
-            <p className="mt-1 text-[14px] leading-snug text-slate-600 dark:text-slate-400">{r.intro}</p>
+            <h1 className="text-3xl font-bold sm:text-4xl">{r.title}</h1>
+            <p className="mt-1 text-sm leading-snug text-slate-600 dark:text-slate-400">{r.intro}</p>
           </div>
         </div>
 
@@ -110,14 +105,14 @@ export function AnswerReview() {
                   {s.byIntent.map((x) => {
                     const total = x.up + x.down + x.miss;
                     return (
-                      <li key={x.intent} className="grid grid-cols-[minmax(0,9rem)_1fr_auto] items-center gap-3 text-[13px]">
+                      <li key={x.intent} className="grid grid-cols-[minmax(0,9rem)_1fr_auto] items-center gap-3 text-xs">
                         <span className="truncate font-medium">{r.topicNames[x.intent]}</span>
                         <span className="flex h-2.5 overflow-hidden rounded-full bg-slate-100 dark:bg-white/5" style={{ width: `${Math.max(8, (total / maxTopic) * 100)}%` }}>
                           <span className="bg-emerald-500" style={{ width: `${(x.up / total) * 100}%` }} />
                           <span className="bg-rose-500" style={{ width: `${(x.down / total) * 100}%` }} />
                           <span className="bg-amber-400" style={{ width: `${(x.miss / total) * 100}%` }} />
                         </span>
-                        <span className="tabular-nums text-slate-500">
+                        <span className="tabular-nums text-slate-600 dark:text-slate-400">
                           <span className="text-emerald-600 dark:text-emerald-400">{x.up}</span> · <span className="text-rose-600 dark:text-rose-400">{x.down}</span> · <span className="text-amber-600 dark:text-amber-400">{x.miss}</span>
                         </span>
                       </li>
@@ -137,7 +132,7 @@ export function AnswerReview() {
                       type="button"
                       onClick={() => setTab(k)}
                       aria-pressed={tab === k}
-                      className={`h-8 rounded-lg px-3 text-[13px] font-semibold transition ${tab === k ? "bg-white text-slate-900 shadow dark:bg-slate-800 dark:text-white" : "text-slate-500 hover:text-slate-800 dark:hover:text-slate-200"}`}
+                      className={`h-8 rounded-lg px-3 text-xs font-semibold transition ${tab === k ? "bg-white text-slate-900 shadow dark:bg-slate-800 dark:text-white" : "text-slate-600 dark:text-slate-400 hover:text-slate-800 dark:hover:text-slate-200"}`}
                     >
                       {k === "open" ? r.open : k === "resolved" ? r.resolvedTab : r.all}
                     </button>
@@ -146,7 +141,7 @@ export function AnswerReview() {
               </div>
 
               {!groups.length ? (
-                <p className="mt-4 rounded-2xl border border-dashed border-slate-300 p-6 text-center text-[14px] text-slate-500 dark:border-white/15">{r.empty}</p>
+                <p className="mt-4 rounded-2xl border border-dashed border-slate-300 p-6 text-center text-sm text-slate-600 dark:text-slate-400 dark:border-white/15">{r.empty}</p>
               ) : (
                 <ul className="mt-3 space-y-2">
                   {groups.map((g, i) => {
@@ -163,12 +158,12 @@ export function AnswerReview() {
                         className={`rounded-2xl border bg-white/85 dark:bg-slate-900/70 ${g.resolved ? "border-emerald-200 dark:border-emerald-500/20" : "border-slate-200/80 dark:border-white/10"}`}
                       >
                         <button type="button" onClick={() => setOpenKey(open ? null : key)} aria-expanded={open} className="flex w-full items-start gap-3 p-4 text-left">
-                          <span className={`mt-0.5 inline-flex h-7 min-w-7 items-center justify-center rounded-lg px-1.5 text-[12px] font-bold tabular-nums ${g.count > 1 ? "bg-rose-500 text-white" : "bg-slate-100 text-slate-600 dark:bg-white/10 dark:text-slate-300"}`}>
+                          <span className={`mt-0.5 inline-flex h-7 min-w-7 items-center justify-center rounded-lg px-1.5 text-xs font-bold tabular-nums ${g.count > 1 ? "bg-rose-500 text-white" : "bg-slate-100 text-slate-600 dark:bg-white/10 dark:text-slate-300"}`}>
                             {fmt(r.times, { n: g.count })}
                           </span>
                           <span className="min-w-0 flex-1">
-                            <span className={`block text-[15px] font-semibold leading-snug ${g.resolved ? "text-slate-500 line-through decoration-emerald-500/60" : ""}`}>{g.question}</span>
-                            <span className="mt-1 flex flex-wrap items-center gap-1.5 text-[12px] text-slate-500">
+                            <span className={`block text-sm font-semibold leading-snug ${g.resolved ? "text-slate-600 dark:text-slate-400 line-through decoration-emerald-500/60" : ""}`}>{g.question}</span>
+                            <span className="mt-1 flex flex-wrap items-center gap-1.5 text-xs text-slate-600 dark:text-slate-400">
                               {g.kinds.map((k) => (
                                 <span key={k} className={`rounded-md px-1.5 py-0.5 font-medium ${k === "down" ? "bg-rose-50 text-rose-700 dark:bg-rose-500/10 dark:text-rose-300" : "bg-amber-50 text-amber-700 dark:bg-amber-500/10 dark:text-amber-300"}`}>
                                   {k === "down" ? r.kindDown : r.kindMiss}
@@ -192,14 +187,14 @@ export function AnswerReview() {
 
                         {open ? (
                           <div className="border-t border-slate-100 px-4 pb-4 pt-3 dark:border-white/5">
-                            <p className="text-[12px] font-semibold uppercase tracking-wide text-slate-500">{r.answer}</p>
+                            <p className="text-xs font-semibold uppercase tracking-wide text-slate-600 dark:text-slate-400">{r.answer}</p>
                             {sample?.answer ? (
-                              <p className="mt-1 whitespace-pre-line rounded-xl bg-slate-50 p-3 text-[13.5px] leading-relaxed text-slate-700 dark:bg-white/5 dark:text-slate-300">{plain(sample.answer)}</p>
+                              <p className="mt-1 whitespace-pre-line rounded-xl bg-slate-50 p-3 text-xs leading-relaxed text-slate-700 dark:bg-white/5 dark:text-slate-300">{plain(sample.answer)}</p>
                             ) : (
-                              <p className="mt-1 text-[13px] italic text-slate-500">{r.answerHidden}</p>
+                              <p className="mt-1 text-xs italic text-slate-600 dark:text-slate-400">{r.answerHidden}</p>
                             )}
                             {sample?.sources.length ? (
-                              <p className="mt-2 text-[12.5px] text-slate-500">
+                              <p className="mt-2 text-xs text-slate-600 dark:text-slate-400">
                                 {r.sources}: {sample.sources.join("; ")}
                               </p>
                             ) : null}
@@ -207,7 +202,7 @@ export function AnswerReview() {
                               type="button"
                               disabled={busy === key}
                               onClick={() => resolve(g.ids, !g.resolved, key)}
-                              className={`mt-3 inline-flex h-9 items-center gap-1.5 rounded-lg px-3 text-[13px] font-semibold transition disabled:opacity-60 ${
+                              className={`mt-3 inline-flex h-9 items-center gap-1.5 rounded-lg px-3 text-xs font-semibold transition disabled:opacity-60 ${
                                 g.resolved ? "border border-slate-200 hover:bg-slate-50 dark:border-white/10 dark:hover:bg-white/5" : "bg-emerald-600 text-white shadow hover:bg-emerald-700"
                               }`}
                             >
@@ -223,7 +218,7 @@ export function AnswerReview() {
               )}
             </section>
 
-            <p className="mt-6 flex items-start gap-2 text-[12px] leading-relaxed text-slate-500">
+            <p className="mt-6 flex items-start gap-2 text-xs leading-relaxed text-slate-600 dark:text-slate-400">
               <ShieldCheck className="mt-0.5 h-3.5 w-3.5 shrink-0" /> {r.privacy}
             </p>
           </>

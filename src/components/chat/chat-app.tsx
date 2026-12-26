@@ -1,8 +1,9 @@
 "use client";
 
-import { CrystalScene } from "@/components/crystal-scene";
+import { Crystal, Facets } from "@/components/crystal";
+import { CrystalLanding } from "@/components/crystal-flight";
 import { AnimatePresence, motion } from "framer-motion";
-import { ArrowRight, BarChart3, Calculator, CalendarDays, CornerDownRight, Menu, Presentation, QrCode, Sparkles, SquarePen, Trophy, Wand2 } from "lucide-react";
+import { ArrowRight, BarChart3, Calculator, CalendarDays, CornerDownRight, Menu, NotebookPen, Presentation, QrCode, SquarePen, Trophy, Wand2 } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useRef, useState } from "react";
@@ -17,7 +18,7 @@ import { Dashboard } from "./dashboard";
 import { EngineSwitchCompact } from "./engine-switch";
 import { clearHistory, loadActive, loadChats, MAX_MESSAGES, saveActive, saveChats, titleFrom, type ChatSession } from "./history";
 import { AssistantMessage, ErrorMessage, StreamingMessage, ThinkingMessage, UserBubble } from "./message";
-import { MODULE_ICONS, MODULE_TONES, modulesFor } from "./modules";
+import { MODULE_ICONS, modulesFor } from "./modules";
 import { MorningButton, ProactiveMessage } from "./proactive";
 import { QuickChips } from "./quick-chips";
 import { Sidebar } from "./sidebar";
@@ -443,8 +444,8 @@ export function ChatApp({ user, demo, llmReady }: { user: CampusUser; demo: bool
   const stageLabel = live?.stage ? t.chat.stages[live.stage] : t.chat.thinking[0];
 
   return (
-    <div className="flex h-dvh overflow-hidden bg-white text-slate-900 dark:bg-[#060b18] dark:text-slate-100">
-      <aside className="hidden w-[300px] shrink-0 border-r border-slate-200 bg-gradient-to-b from-indigo-50/80 via-slate-50/70 to-slate-50/70 dark:border-white/10 dark:from-indigo-950/40 dark:via-slate-900/30 dark:to-slate-900/30 lg:block">
+    <div className="stone flex h-dvh overflow-hidden bg-white text-slate-900 dark:bg-[#060b18] dark:text-slate-100">
+      <aside className="hidden w-[300px] shrink-0 border-r border-slate-200 bg-indigo-50/80 dark:border-white/10 dark:bg-indigo-950/40 lg:block">
         <Sidebar {...sidebarProps} />
       </aside>
 
@@ -478,7 +479,8 @@ export function ChatApp({ user, demo, llmReady }: { user: CampusUser; demo: bool
       </AnimatePresence>
 
       <main className="relative isolate flex min-w-0 flex-1 flex-col overflow-hidden">
-        <Backdrop />
+        {/* в разговоре кристалл ждёт на полях и ускоряется, пока ассистент ищет ответ */}
+        {!empty ? <Crystal className="absolute bottom-52 right-4 -z-10 hidden h-60 w-36 min-[1400px]:block" speed={working ? 9 : 1} turn={messages.length} /> : null}
         <header className="relative z-10 flex h-16 shrink-0 items-center gap-2 border-b border-slate-200/70 bg-white/60 px-2 backdrop-blur-xl dark:border-white/10 dark:bg-slate-950/50 sm:px-4">
           <button
             type="button"
@@ -493,17 +495,17 @@ export function ChatApp({ user, demo, llmReady }: { user: CampusUser; demo: bool
               <BrandMark size={30} />
             </span>
             <div className="min-w-0 leading-tight">
-              <p className="truncate text-[15px] font-semibold tracking-tight">
+              <p className="truncate text-sm font-semibold tracking-tight">
                 <span className="hidden min-[400px]:inline lg:hidden">AI Campus</span>
                 <span className="hidden lg:inline">{engine === "llm" ? t.chat.engineLlm : t.chat.engineRules}</span>
               </p>
-              <p className="hidden truncate text-xs text-slate-500 dark:text-slate-400 lg:block">
+              <p className="hidden truncate text-xs text-slate-600 dark:text-slate-400 lg:block">
                 {engine === "llm" ? t.chat.engineLlmDesc : t.chat.engineRulesDesc}
               </p>
             </div>
           </div>
           {demo ? (
-            <span className="hidden shrink-0 items-center rounded-full bg-amber-100 px-2.5 py-1 text-[11.5px] font-semibold text-amber-800 dark:bg-amber-400/10 dark:text-amber-300 sm:inline-flex">
+            <span className="hidden shrink-0 items-center rounded-full bg-amber-100 px-2.5 py-1 text-xs font-semibold text-amber-800 dark:bg-amber-400/10 dark:text-amber-300 sm:inline-flex">
               {t.common.demo}
             </span>
           ) : null}
@@ -574,7 +576,7 @@ export function ChatApp({ user, demo, llmReady }: { user: CampusUser; demo: bool
           <div className="pb-safe mx-auto w-full max-w-3xl space-y-2.5 px-4 pt-3 sm:px-6">
             {!empty ? <QuickChips role={user.role} onPick={(q) => send(q)} disabled={working} /> : null}
             <Composer ref={composerRef} onSend={(q, o) => send(q, { voice: o?.voice, attachment: o?.attachment })} onStop={stop} busy={working} />
-            <p className="pb-2 text-center text-[11.5px] leading-snug text-slate-500 dark:text-slate-500">{t.chat.disclaimer}</p>
+            <p className="pb-2 text-center text-xs leading-snug text-slate-600 dark:text-slate-400">{t.chat.disclaimer}</p>
           </div>
         </div>
       </main>
@@ -605,26 +607,13 @@ function FollowUps({ intent, role, asked, onPick }: { intent: Intent; role: Camp
           type="button"
           role="listitem"
           onClick={() => onPick(q)}
-          className="group inline-flex min-h-9 items-center gap-1.5 rounded-full border border-indigo-200/80 bg-indigo-50/70 px-3 text-[13px] font-medium text-indigo-700 transition hover:border-indigo-300 hover:bg-indigo-100 dark:border-indigo-400/20 dark:bg-indigo-500/10 dark:text-indigo-200 dark:hover:bg-indigo-500/20"
+          className="group inline-flex min-h-9 items-center gap-1.5 rounded-full border border-indigo-200/80 bg-indigo-50/70 px-3 text-xs font-medium text-indigo-700 transition hover:border-indigo-300 hover:bg-indigo-100 dark:border-indigo-400/20 dark:bg-indigo-500/10 dark:text-indigo-200 dark:hover:bg-indigo-500/20"
         >
           <CornerDownRight className="h-3.5 w-3.5 opacity-60 transition group-hover:translate-x-0.5" aria-hidden />
           {q}
         </button>
       ))}
     </motion.div>
-  );
-}
-
-/** Живой фон чата: медленно плывущие пятна фирменных цветов + сетка. */
-function Backdrop() {
-  return (
-    <div aria-hidden className="pointer-events-none absolute inset-0 -z-10 overflow-hidden">
-      <div className="absolute -left-[15%] -top-[25%] h-[520px] w-[520px] animate-aurora rounded-full bg-indigo-400/25 blur-[100px] dark:bg-indigo-600/25" />
-      <div className="absolute -right-[10%] top-[10%] h-[420px] w-[420px] animate-aurora-slow rounded-full bg-sky-300/25 blur-[100px] dark:bg-sky-500/10" />
-      <div className="absolute bottom-[-20%] left-[30%] h-[380px] w-[380px] animate-aurora rounded-full bg-mint-300/20 blur-[110px] dark:bg-mint-400/[0.07]" />
-      <div className="bg-grid absolute inset-0" />
-      <CrystalScene />
-    </div>
   );
 }
 
@@ -644,120 +633,96 @@ function Welcome({
   dashboard: { data: DashboardData | null; loading: boolean; error: boolean };
 }) {
   const { t, fmt } = useI18n();
-  // Разбиваем «Здравствуйте, {name}!» вокруг имени, чтобы подсветить его градиентом.
-  const MARK = "\u0000";
-  const [greetBefore, greetAfter = ""] = fmt(t.chat.greeting, { name: MARK }).split(MARK);
+  // Главная цифра экрана: сколько пропусков осталось (студент) или сколько студентов в зоне риска (преподаватель)
+  const semester = dashboard.data?.attendance?.semester;
+  const risk = dashboard.data?.studentsAtRisk;
+  const stat = semester ? { value: semester.remaining, note: t.dash.toLimit } : risk?.length ? { value: risk.length, note: t.dash.atRisk } : null;
+  const tools =
+    u.role === "student"
+      ? [
+          { href: "/gpa", icon: Calculator, title: t.gpa.menu, desc: t.gpa.menuDesc },
+          { href: "/planner", icon: CalendarDays, title: t.planner.menu, desc: t.planner.menuDesc },
+          { href: "/achievements", icon: Trophy, title: t.ach.menu, desc: t.ach.menuDesc },
+        ]
+      : [
+          { href: "/journal", icon: NotebookPen, title: t.journal.menu, desc: t.journal.menuDesc },
+          { href: "/attendance", icon: QrCode, title: t.qr.menu, desc: t.qr.menuDesc },
+          { href: "/live", icon: Presentation, title: t.live.menu, desc: t.live.menuDesc },
+          { href: "/analytics", icon: BarChart3, title: t.analytics.menu, desc: t.analytics.menuDesc },
+          { href: "/quiz-gen", icon: Wand2, title: t.quiz.menu, desc: t.quiz.menuDesc },
+        ];
+  const heading = "font-display mb-2 mt-10 text-2xl font-bold tracking-tight";
+  const row = "group flex w-full items-center gap-3 rounded-lg px-2 py-3 text-left transition hover:bg-slate-100 disabled:opacity-60 dark:hover:bg-white/5";
+  const rowBody = (Icon: React.ElementType, title: string, desc: string) => (
+    <>
+      <Icon className="h-5 w-5 shrink-0 text-indigo-600 dark:text-indigo-300" aria-hidden />
+      <span className="min-w-0 flex-1">
+        <span className="block text-sm font-semibold">{title}</span>
+        <span className="block text-xs text-slate-600 dark:text-slate-400">{desc}</span>
+      </span>
+      <ArrowRight className="h-4 w-4 shrink-0 text-slate-400 transition group-hover:translate-x-0.5" aria-hidden />
+    </>
+  );
   return (
     <div className="pt-1 sm:pt-4">
-      <div className="flex items-center gap-4 sm:gap-5">
-        <motion.div initial={{ opacity: 0, scale: 0.8 }} animate={{ opacity: 1, scale: 1 }} transition={{ type: "spring", stiffness: 220, damping: 18 }} className="animate-float">
-          <BrandMark size={56} glow />
-        </motion.div>
-        <motion.h1
-          initial={{ opacity: 0, y: 12 }}
-          animate={{ opacity: 1, y: 0 }}
-          transition={{ duration: 0.4, delay: 0.1 }}
-          className="text-[26px] font-bold leading-tight tracking-tight sm:text-[34px]"
-        >
-          {greetBefore}
-          <span className="text-brand-gradient animate-gradient-x">{name}</span>
-          {greetAfter}
-        </motion.h1>
-      </div>
-      <motion.p
-        initial={{ opacity: 0, y: 12 }}
-        animate={{ opacity: 1, y: 0 }}
-        transition={{ duration: 0.4, delay: 0.18 }}
-        className="mt-3 max-w-xl text-[15px] leading-relaxed text-slate-600 dark:text-slate-400"
-      >
-        {t.chat.intro}
-      </motion.p>
+      <CrystalLanding />
+      <section className="dark relative isolate overflow-hidden rounded-3xl text-white">
+        <Facets className="-z-10" />
+        <Crystal name="hero" className="absolute -right-5 top-1/2 h-56 w-36 -translate-y-1/2 opacity-60 sm:right-8 sm:h-[15.5rem] sm:w-48 sm:opacity-100" />
+        <div className="relative px-5 py-7 sm:px-8 sm:py-9">
+          <h1 className="max-w-[75%] text-3xl font-bold sm:max-w-[60%]">{fmt(t.chat.greeting, { name })}</h1>
+          <div className="mt-6 flex min-h-20 items-end gap-3">
+            {stat ? (
+              <>
+                <span className="font-display text-7xl font-extrabold tabular-nums tracking-tighter">{stat.value}</span>
+                <span className="max-w-[11rem] pb-1 text-sm text-slate-200">{stat.note}</span>
+              </>
+            ) : null}
+          </div>
+          <div className="mt-6">
+            <MorningButton onBriefing={onBriefing} disabled={isBusy} />
+          </div>
+        </div>
+      </section>
 
-      <motion.div initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.22 }} className="mt-4">
-        <MorningButton onBriefing={onBriefing} disabled={isBusy} />
-      </motion.div>
-
-      <div className="mt-6">
+      <div className="mt-5">
         <ProactiveMessage onAsk={onAsk} busy={isBusy} />
       </div>
 
-      <section className="mt-7" aria-label={t.dash.title}>
-        <p className="mb-3 text-[11.5px] font-semibold uppercase tracking-wider text-slate-500">{t.dash.title}</p>
+      <section aria-label={t.dash.title}>
+        <h2 className={heading}>{t.dash.title}</h2>
         <Dashboard data={dashboard.data} loading={dashboard.loading} error={dashboard.error} role={u.role} onAsk={onAsk} busy={isBusy} />
       </section>
 
-      <p className="mb-3 mt-8 text-[11.5px] font-semibold uppercase tracking-wider text-slate-500">{t.tools.title}</p>
-      <div className={`grid gap-2.5 sm:gap-3 ${u.role === "student" ? "grid-cols-1 sm:grid-cols-3" : "grid-cols-1 sm:grid-cols-2"}`}>
-        {(u.role === "student"
-          ? [
-              { href: "/gpa", icon: Calculator, title: t.gpa.menu, desc: t.gpa.menuDesc, tone: "from-indigo-600 via-indigo-500 to-mint-500" },
-              { href: "/planner", icon: CalendarDays, title: t.planner.menu, desc: t.planner.menuDesc, tone: "from-sky-500 via-indigo-500 to-indigo-700" },
-              { href: "/achievements", icon: Trophy, title: t.ach.menu, desc: t.ach.menuDesc, tone: "from-orange-400 via-rose-500 to-fuchsia-600" },
-            ]
-          : [
-              { href: "/attendance", icon: QrCode, title: t.qr.menu, desc: t.qr.menuDesc, tone: "from-indigo-600 via-indigo-500 to-mint-500" },
-              { href: "/live", icon: Presentation, title: t.live.menu, desc: t.live.menuDesc, tone: "from-rose-500 via-amber-500 to-emerald-500" },
-              { href: "/analytics", icon: BarChart3, title: t.analytics.menu, desc: t.analytics.menuDesc, tone: "from-rose-500 via-orange-500 to-amber-500" },
-              { href: "/quiz-gen", icon: Wand2, title: t.quiz.menu, desc: t.quiz.menuDesc, tone: "from-fuchsia-500 via-violet-600 to-indigo-600" },
-            ]
-        ).map(({ href, icon: Icon, title, desc, tone }, i) => (
-          <motion.div key={href} initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.3 + i * 0.07 }} whileHover={{ y: -3 }}>
-            <Link href={href} className={`group relative flex h-full items-center gap-3 overflow-hidden rounded-2xl bg-gradient-to-br p-4 text-white shadow-lg shadow-indigo-600/20 transition hover:shadow-xl ${tone}`}>
-              <span aria-hidden className="absolute -right-6 -top-10 h-28 w-28 rounded-full bg-white/15 blur-2xl" />
-              <span className="relative inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-white/20 backdrop-blur">
-                <Icon className="h-5 w-5" aria-hidden />
-              </span>
-              <span className="relative min-w-0 flex-1">
-                <span className="block text-[15px] font-semibold leading-tight">{title}</span>
-                <span className="mt-0.5 block text-[12.5px] leading-snug text-white/85">{desc}</span>
-              </span>
-              <ArrowRight className="relative h-4 w-4 shrink-0 transition group-hover:translate-x-0.5" aria-hidden />
-            </Link>
-          </motion.div>
-        ))}
+      <div className="grid gap-x-8 sm:grid-cols-2">
+        <section>
+          <h2 className={heading}>{t.modules.title}</h2>
+          <ul className="-mx-2">
+            {modulesFor(u.role).map((key) => (
+              <li key={key}>
+                <button type="button" disabled={isBusy} onClick={() => onAsk(t.modules[key].query)} className={row}>
+                  {rowBody(MODULE_ICONS[key], t.modules[key].title, t.modules[key].desc)}
+                </button>
+              </li>
+            ))}
+          </ul>
+        </section>
+        <section>
+          <h2 className={heading}>{t.tools.title}</h2>
+          <ul className="-mx-2">
+            {tools.map(({ href, icon, title, desc }) => (
+              <li key={href}>
+                <Link href={href} className={row}>
+                  {rowBody(icon, title, desc)}
+                </Link>
+              </li>
+            ))}
+          </ul>
+        </section>
       </div>
 
-      <p className="mb-3 mt-8 text-[11.5px] font-semibold uppercase tracking-wider text-slate-500">{t.modules.title}</p>
-      <div className="grid grid-cols-2 gap-2.5 sm:gap-3.5">
-        {modulesFor(u.role).map((key, i) => {
-          const Icon = MODULE_ICONS[key];
-          const tone = MODULE_TONES[key];
-          const m = t.modules[key];
-          return (
-            <motion.button
-              key={key}
-              type="button"
-              disabled={isBusy}
-              onClick={() => onAsk(m.query)}
-              initial={{ opacity: 0, y: 16 }}
-              animate={{ opacity: 1, y: 0 }}
-              transition={{ duration: 0.35, delay: 0.35 + i * 0.07 }}
-              whileHover={{ y: -3 }}
-              whileTap={{ scale: 0.98 }}
-              className={`group relative flex flex-col items-start overflow-hidden rounded-2xl border border-slate-200/80 bg-white/70 p-3.5 text-left shadow-sm backdrop-blur-md transition-[border-color,box-shadow] hover:shadow-lg disabled:opacity-60 dark:border-white/10 dark:bg-slate-900/50 sm:p-4 ${tone.ring}`}
-            >
-              <span aria-hidden className={`pointer-events-none absolute -right-10 -top-10 h-32 w-32 rounded-full opacity-0 blur-2xl transition-opacity duration-300 group-hover:opacity-100 ${tone.glow}`} />
-              <span className={`relative inline-flex h-10 w-10 items-center justify-center rounded-xl shadow-lg transition-transform duration-300 group-hover:rotate-[-6deg] group-hover:scale-110 ${tone.icon}`}>
-                <Icon className="h-5 w-5" aria-hidden />
-              </span>
-              <span className="relative mt-3.5 text-[14.5px] font-semibold leading-snug text-slate-900 dark:text-slate-100 sm:text-[15px]">{m.title}</span>
-              <span className="relative mt-1 text-[12.5px] leading-snug text-slate-500 dark:text-slate-400">{m.desc}</span>
-              <span className={`relative mt-3 hidden items-center gap-1 text-[12.5px] font-medium sm:inline-flex ${tone.text}`}>
-                «{m.query}»
-                <ArrowRight className="h-3.5 w-3.5 transition group-hover:translate-x-1" aria-hidden />
-              </span>
-            </motion.button>
-          );
-        })}
-      </div>
-
-      <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ duration: 0.4, delay: 0.6 }}>
-        <p className="mb-3 mt-9 flex items-center gap-2 text-[11.5px] font-semibold uppercase tracking-wider text-slate-500">
-          <Sparkles className="h-3.5 w-3.5 text-mint-500" aria-hidden />
-          {t.chat.quick}
-        </p>
-        <QuickChips role={u.role} onPick={onAsk} disabled={isBusy} wrap />
-      </motion.div>
+      <h2 className={heading}>{t.chat.quick}</h2>
+      <QuickChips role={u.role} onPick={onAsk} disabled={isBusy} wrap />
     </div>
   );
 }

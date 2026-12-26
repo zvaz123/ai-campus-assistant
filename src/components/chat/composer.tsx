@@ -121,8 +121,8 @@ export const Composer = forwardRef<ComposerHandle, { onSend: (text: string, opts
               exit={{ opacity: 0, y: 6 }}
               role="status"
               aria-live="polite"
-              className={`absolute -top-9 left-1/2 z-10 inline-flex max-w-[95%] -translate-x-1/2 items-center gap-2 truncate whitespace-nowrap rounded-full px-3 py-1.5 text-[12.5px] font-medium shadow-lg ${
-                banner === "listening" ? "bg-red-500 text-white shadow-red-500/30" : "bg-slate-900 text-white dark:bg-white dark:text-slate-900"
+              className={`absolute -top-9 left-1/2 z-10 inline-flex max-w-[95%] -translate-x-1/2 items-center gap-2 truncate whitespace-nowrap rounded-full px-3 py-1.5 text-xs font-medium ${
+                banner === "listening" ? "bg-red-500 text-white" : "bg-slate-900 text-white dark:bg-white dark:text-slate-900"
               }`}
             >
               {banner === "listening" ? (
@@ -150,7 +150,7 @@ export const Composer = forwardRef<ComposerHandle, { onSend: (text: string, opts
             e.preventDefault();
             submit();
           }}
-          className={`rounded-2xl border bg-white p-1.5 shadow-md shadow-indigo-900/5 transition focus-within:shadow-xl focus-within:shadow-indigo-500/15 focus-within:ring-4 dark:bg-slate-900/90 ${
+          className={`rounded-2xl border bg-white p-1.5 transition focus-within:shadow-xl focus-within:ring-4 dark:bg-slate-900/90 ${
             voice.listening
               ? "border-red-400 ring-4 ring-red-500/15 dark:border-red-400/60"
               : "border-slate-300/80 focus-within:border-indigo-500 focus-within:ring-indigo-500/15 dark:border-white/10 dark:focus-within:border-indigo-400"
@@ -166,16 +166,16 @@ export const Composer = forwardRef<ComposerHandle, { onSend: (text: string, opts
                     // eslint-disable-next-line @next/next/no-img-element
                     <img src={file.meta.thumb} alt="" className="h-10 w-10 rounded-lg object-cover" />
                   ) : (
-                    <span className="inline-flex h-10 w-10 items-center justify-center rounded-lg bg-red-500 text-[10px] font-bold text-white">PDF</span>
+                    <span className="inline-flex h-10 w-10 items-center justify-center rounded-lg bg-red-500 text-xs font-bold text-white">PDF</span>
                   )}
-                  <span className="min-w-0 max-w-[200px] truncate text-[13px] font-medium">{preparing ? t.chat.attachReading : file?.meta.name}</span>
+                  <span className="min-w-0 max-w-[200px] truncate text-xs font-medium">{preparing ? t.chat.attachReading : file?.meta.name}</span>
                   {file ? (
                     <button
                       type="button"
                       onClick={() => setFile(null)}
                       aria-label={t.chat.attachRemove}
                       title={t.chat.attachRemove}
-                      className="inline-flex h-8 w-8 items-center justify-center rounded-lg text-slate-400 hover:bg-slate-200 hover:text-slate-700 dark:hover:bg-white/10 dark:hover:text-slate-200"
+                      className="inline-flex h-8 w-8 items-center justify-center rounded-lg text-slate-600 dark:text-slate-400 hover:bg-slate-200 hover:text-slate-700 dark:hover:bg-white/10 dark:hover:text-slate-200"
                     >
                       <X className="h-4 w-4" />
                     </button>
@@ -199,7 +199,7 @@ export const Composer = forwardRef<ComposerHandle, { onSend: (text: string, opts
               disabled={busy || preparing}
               aria-label={t.chat.attach}
               title={t.chat.attach}
-              className={`${iconBtn} text-slate-500 hover:bg-slate-100 hover:text-indigo-600 disabled:opacity-40 dark:text-slate-400 dark:hover:bg-white/5 dark:hover:text-indigo-300`}
+              className={`${iconBtn} text-slate-600 hover:bg-slate-100 hover:text-indigo-600 disabled:opacity-40 dark:text-slate-400 dark:hover:bg-white/5 dark:hover:text-indigo-300`}
             >
               <Paperclip className="h-5 w-5" />
             </button>
@@ -238,7 +238,7 @@ export const Composer = forwardRef<ComposerHandle, { onSend: (text: string, opts
                 disabled={voice.listening}
                 aria-label={`${t.chat.voiceLang}: ${LOCALE_NAMES[voiceLang]}`}
                 title={`${t.chat.voiceLang}: ${LOCALE_NAMES[voiceLang]}`}
-                className="mb-1.5 h-8 shrink-0 self-end rounded-lg px-1.5 text-[11px] font-bold tracking-wide text-slate-500 transition hover:bg-slate-100 hover:text-indigo-600 disabled:opacity-40 dark:text-slate-400 dark:hover:bg-white/5 dark:hover:text-indigo-300"
+                className="mb-1.5 h-8 shrink-0 self-end rounded-lg px-1.5 text-xs font-bold tracking-wide text-slate-600 transition hover:bg-slate-100 hover:text-indigo-600 disabled:opacity-40 dark:text-slate-400 dark:hover:bg-white/5 dark:hover:text-indigo-300"
               >
                 {LOCALE_SHORT[voiceLang]}
               </button>
@@ -252,10 +252,10 @@ export const Composer = forwardRef<ComposerHandle, { onSend: (text: string, opts
                 title={voice.listening ? t.chat.voiceStop : t.chat.voiceStart}
                 className={`relative ${iconBtn} ${
                   voice.listening
-                    ? "bg-red-500 text-white shadow-md shadow-red-500/40"
+                    ? "bg-red-500 text-white"
                     : voice.error === "denied"
                       ? "text-red-500 hover:bg-red-50 dark:hover:bg-red-500/10"
-                      : "text-slate-500 hover:bg-slate-100 hover:text-indigo-600 dark:text-slate-400 dark:hover:bg-white/5 dark:hover:text-indigo-300"
+                      : "text-slate-600 hover:bg-slate-100 hover:text-indigo-600 dark:text-slate-400 dark:hover:bg-white/5 dark:hover:text-indigo-300"
                 }`}
               >
                 {voice.listening ? (
@@ -277,7 +277,7 @@ export const Composer = forwardRef<ComposerHandle, { onSend: (text: string, opts
                 onClick={onStop}
                 aria-label={t.chat.stop}
                 title={t.chat.stop}
-                className={`${iconBtn} bg-slate-900 text-white shadow-md transition hover:scale-105 active:scale-95 dark:bg-white dark:text-slate-900`}
+                className={`${iconBtn} bg-slate-900 text-white shadow-md transition active:scale-95 dark:bg-white dark:text-slate-900`}
               >
                 <Square className="h-4 w-4 fill-current" />
               </button>
@@ -287,7 +287,7 @@ export const Composer = forwardRef<ComposerHandle, { onSend: (text: string, opts
                 disabled={!canSend}
                 aria-label={t.chat.send}
                 title={t.chat.send}
-                className={`${iconBtn} bg-gradient-to-br from-indigo-500 to-indigo-700 text-white shadow-md shadow-indigo-600/30 hover:scale-105 hover:shadow-lg hover:shadow-indigo-500/40 active:scale-95 disabled:cursor-not-allowed disabled:bg-none disabled:bg-slate-200 disabled:text-slate-400 disabled:shadow-none disabled:hover:scale-100 dark:disabled:bg-white/10 dark:disabled:text-slate-500`}
+                className={`${iconBtn} bg-indigo-600 text-white active:scale-95 disabled:cursor-not-allowed disabled:bg-none disabled:bg-slate-200 disabled:text-slate-400 disabled:shadow-none disabled:hover:scale-100 dark:disabled:bg-white/10 dark:disabled:text-slate-500`}
               >
                 {busy ? <LoaderCircle className="h-5 w-5 animate-spin" /> : <ArrowUp className="h-5 w-5" strokeWidth={2.25} />}
               </button>

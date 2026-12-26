@@ -5,6 +5,7 @@ import { Check, Clock, LoaderCircle, MapPin, ScanLine, TriangleAlert } from "luc
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import { BrandMark } from "@/components/brand";
+import { Crystal, Facets, FACETS_TOTAL } from "@/components/crystal";
 import { useI18n } from "@/lib/i18n/provider";
 
 const DEVICE_KEY = "campus_device_id";
@@ -63,11 +64,8 @@ export function StudentCheckin({ s, t: token, group }: { s: string; t: string; g
     })[code] ?? t.qr.error;
 
   return (
-    <div className="relative isolate flex min-h-dvh flex-col items-center justify-center overflow-hidden bg-white px-6 py-10 text-slate-900 dark:bg-[#060b18] dark:text-slate-100">
-      <div aria-hidden className="pointer-events-none absolute inset-0 -z-10">
-        <div className="absolute -left-[20%] -top-[10%] h-[420px] w-[420px] animate-aurora rounded-full bg-indigo-400/25 blur-[100px] dark:bg-indigo-600/25" />
-        <div className="absolute -right-[20%] bottom-[-10%] h-[380px] w-[380px] animate-aurora-slow rounded-full bg-mint-300/25 blur-[100px] dark:bg-mint-400/10" />
-      </div>
+    <div className="dark relative isolate flex min-h-dvh flex-col items-center justify-center overflow-hidden bg-slate-950 px-6 py-10 text-white">
+      <Facets className="-z-10" />
 
       <BrandMark size={44} />
 
@@ -76,7 +74,7 @@ export function StudentCheckin({ s, t: token, group }: { s: string; t: string; g
           <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} className="flex flex-col items-center">
             <span className="relative inline-flex h-24 w-24 items-center justify-center rounded-3xl bg-indigo-50 text-indigo-600 dark:bg-indigo-500/15 dark:text-indigo-300">
               <ScanLine className="h-10 w-10" />
-              <span className="absolute inset-x-4 top-4 h-0.5 animate-[float_1.4s_ease-in-out_infinite] rounded-full bg-indigo-500 shadow-[0_0_12px_2px_rgba(69,112,224,0.6)]" />
+              <span className="absolute inset-x-4 top-4 h-0.5 animate-pulse rounded-full bg-indigo-500" />
             </span>
             <p className="mt-6 inline-flex items-center gap-2 text-lg font-semibold">
               <LoaderCircle className="h-5 w-5 animate-spin" /> {t.qr.checking}
@@ -85,26 +83,20 @@ export function StudentCheckin({ s, t: token, group }: { s: string; t: string; g
         ) : result.ok ? (
           <motion.div initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} className="flex flex-col items-center">
             <div className="relative">
+              <Crystal lit={FACETS_TOTAL} className="h-56 w-40" />
               <motion.span
-                aria-hidden
-                initial={{ scale: 0.6, opacity: 0.7 }}
-                animate={{ scale: 1.6, opacity: 0 }}
-                transition={{ duration: 1.2, repeat: 2, ease: "easeOut" }}
-                className="absolute inset-0 rounded-full bg-emerald-400"
-              />
-              <motion.span
-                initial={{ scale: 0, rotate: -30 }}
-                animate={{ scale: 1, rotate: 0 }}
-                transition={{ type: "spring", stiffness: 260, damping: 13 }}
-                className="relative inline-flex h-28 w-28 items-center justify-center rounded-full bg-gradient-to-br from-emerald-400 to-teal-600 text-white shadow-2xl shadow-emerald-500/40"
+                initial={{ scale: 0 }}
+                animate={{ scale: 1 }}
+                transition={{ type: "spring", stiffness: 260, damping: 13, delay: 0.5 }}
+                className="absolute bottom-3 right-2 inline-flex h-14 w-14 items-center justify-center rounded-full bg-emerald-700 text-white ring-4 ring-slate-950"
               >
-                <Check className="h-14 w-14" strokeWidth={3} />
+                <Check className="h-7 w-7" strokeWidth={3} />
               </motion.span>
             </div>
             <h1 className="mt-7 text-3xl font-bold tracking-tight">{result.already ? t.qr.already : t.qr.success}</h1>
-            <div className="mt-5 w-full rounded-2xl border border-slate-200/80 bg-white/80 p-4 text-left shadow-sm backdrop-blur-md dark:border-white/10 dark:bg-slate-900/60">
-              <p className="text-[17px] font-semibold">{result.courseName}</p>
-              <div className="mt-2 flex flex-wrap gap-x-4 gap-y-1 text-[14px] text-slate-600 dark:text-slate-300">
+            <div className="mt-5 w-full rounded-2xl border border-slate-200/80 bg-white p-4 text-left shadow-sm dark:border-white/10 dark:bg-slate-900/60">
+              <p className="text-lg font-semibold">{result.courseName}</p>
+              <div className="mt-2 flex flex-wrap gap-x-4 gap-y-1 text-sm text-slate-600 dark:text-slate-300">
                 <span className="inline-flex items-center gap-1.5">
                   <Clock className="h-4 w-4 text-indigo-500" /> {result.start}–{result.end}
                 </span>
@@ -132,7 +124,7 @@ export function StudentCheckin({ s, t: token, group }: { s: string; t: string; g
         {result ? (
           <Link
             href="/chat"
-            className="mt-8 inline-flex h-12 w-full items-center justify-center rounded-xl bg-gradient-to-r from-indigo-500 to-indigo-700 text-[15px] font-semibold text-white shadow-lg shadow-indigo-600/30"
+            className="mt-8 inline-flex h-12 w-full items-center justify-center rounded-xl bg-indigo-600 text-sm font-semibold text-white"
           >
             {t.qr.toChat}
           </Link>

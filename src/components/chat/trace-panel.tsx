@@ -12,7 +12,7 @@ const DOT: Record<TraceStep["status"], string> = {
 
 const STATUS_TEXT: Record<TraceStep["status"], string> = {
   ok: "text-emerald-700 dark:text-emerald-400",
-  skipped: "text-slate-500 dark:text-slate-400",
+  skipped: "text-slate-600 dark:text-slate-400",
   fallback: "text-amber-700 dark:text-amber-400",
   error: "text-red-700 dark:text-red-400",
 };
@@ -31,20 +31,20 @@ export function TracePanel({ trace, totalMs }: { trace: TraceStep[]; totalMs: nu
             <span aria-hidden className={`relative mt-1.5 h-[9px] w-[9px] shrink-0 rounded-full ring-4 ring-slate-50 dark:ring-slate-900 ${DOT[step.status]}`} />
             <div className="min-w-0 flex-1">
               <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-0.5">
-                <span className="text-[13px] font-medium text-slate-800 dark:text-slate-200">{t.trace[step.key]}</span>
-                <span className="flex items-center gap-2 text-[11px]">
+                <span className="text-xs font-medium text-slate-800 dark:text-slate-200">{t.trace[step.key]}</span>
+                <span className="flex items-center gap-2 text-xs">
                   <span className={STATUS_TEXT[step.status]}>{t.trace.status[step.status]}</span>
-                  <span className="font-mono tabular-nums text-slate-400">{fmt(t.chat.ms, { ms: step.ms })}</span>
+                  <span className="font-mono tabular-nums text-slate-600 dark:text-slate-400">{fmt(t.chat.ms, { ms: step.ms })}</span>
                 </span>
               </div>
               {step.detail ? (
-                <p className="mt-0.5 break-words font-mono text-[11.5px] leading-relaxed text-slate-500 dark:text-slate-400">{step.detail}</p>
+                <p className="mt-0.5 break-words font-mono text-xs leading-relaxed text-slate-600 dark:text-slate-400">{step.detail}</p>
               ) : null}
             </div>
           </li>
         ))}
       </ol>
-      <p className="mt-3 border-t border-slate-200 pt-2 text-right font-mono text-[11px] tabular-nums text-slate-500 dark:border-white/10 dark:text-slate-400">
+      <p className="mt-3 border-t border-slate-200 pt-2 text-right font-mono text-xs tabular-nums text-slate-600 dark:border-white/10 dark:text-slate-400">
         Σ {fmt(t.chat.ms, { ms: totalMs })}
       </p>
     </div>

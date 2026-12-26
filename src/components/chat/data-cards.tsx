@@ -29,7 +29,7 @@ function Shell({ icon: Icon, title, aside, children }: { icon: React.ElementType
   return (
     <section className="overflow-hidden rounded-xl border border-slate-200 bg-white dark:border-white/10 dark:bg-slate-900/60">
       <header className="flex items-center justify-between gap-3 border-b border-slate-100 px-4 py-2.5 dark:border-white/5">
-        <h3 className="flex items-center gap-2 text-[13px] font-semibold uppercase tracking-wide text-slate-500 dark:text-slate-400">
+        <h3 className="flex items-center gap-2 text-xs font-semibold uppercase tracking-wide text-slate-600 dark:text-slate-400">
           <Icon className="h-4 w-4 text-indigo-500 dark:text-indigo-400" aria-hidden />
           {title}
         </h3>
@@ -86,30 +86,30 @@ const statusTone = {
 function SemesterBar({ sem }: { sem: SemesterAttendance }) {
   const { t, fmt } = useI18n();
   const pct = Math.min(100, Math.round((sem.unexcused / Math.max(1, sem.limit)) * 100));
-  const tone = sem.status === "critical" ? "from-red-500 to-rose-600" : sem.status === "warning" ? "from-amber-400 to-orange-500" : "from-emerald-400 to-teal-500";
+  const tone = sem.status === "critical" ? "bg-red-500" : sem.status === "warning" ? "bg-amber-500" : "bg-emerald-500";
   return (
     <div className="mb-3 rounded-xl bg-slate-50 p-3 dark:bg-white/[0.04]">
       <div className="flex items-end justify-between gap-3">
         <div>
-          <div className="text-[11.5px] font-semibold uppercase tracking-wider text-slate-500">{t.cards.semester}</div>
+          <div className="text-xs font-semibold uppercase tracking-wider text-slate-600 dark:text-slate-400">{t.cards.semester}</div>
           <div className="mt-0.5 text-2xl font-bold tabular-nums">
             {sem.unexcused}
-            <span className="text-base font-semibold text-slate-400"> / {sem.limit}</span>
+            <span className="text-base font-semibold text-slate-600 dark:text-slate-400"> / {sem.limit}</span>
           </div>
         </div>
         <div
-          className={`text-right text-[13px] font-semibold ${
-            sem.status === "critical" ? "text-red-600 dark:text-red-400" : sem.status === "warning" ? "text-amber-600 dark:text-amber-400" : "text-emerald-600 dark:text-emerald-400"
+          className={`text-right text-xs font-semibold ${
+            sem.status === "critical" ? "text-red-600 dark:text-red-400" : sem.status === "warning" ? "text-amber-700 dark:text-amber-400" : "text-emerald-600 dark:text-emerald-400"
           }`}
         >
           {sem.status === "critical" ? t.cards.limitReached : fmt(t.cards.left, { n: sem.remaining })}
-          {sem.excused ? <div className="text-[11.5px] font-normal text-slate-500">{fmt(t.cards.excusedNote, { n: sem.excused })}</div> : null}
+          {sem.excused ? <div className="text-xs font-normal text-slate-600 dark:text-slate-400">{fmt(t.cards.excusedNote, { n: sem.excused })}</div> : null}
         </div>
       </div>
       <div className="mt-2 h-2.5 overflow-hidden rounded-full bg-slate-200 dark:bg-white/10">
-        <div className={`h-full rounded-full bg-gradient-to-r ${tone}`} style={{ width: `${Math.max(3, pct)}%` }} />
+        <div className={`h-full rounded-full ${tone}`} style={{ width: `${Math.max(3, pct)}%` }} />
       </div>
-      <p className="mt-1.5 text-[11.5px] text-slate-500">{t.cards.semesterRule}</p>
+      <p className="mt-1.5 text-xs text-slate-600 dark:text-slate-400">{t.cards.semesterRule}</p>
     </div>
   );
 }
@@ -125,8 +125,8 @@ function AttendanceCard({ card }: { card: Extract<Card, { type: "attendance" }> 
           return (
             <li key={i.courseName} className={`py-2.5 ${focus ? "-mx-2 rounded-lg bg-indigo-50 px-2 dark:bg-indigo-500/10" : ""}`}>
               <div className="flex items-baseline justify-between gap-3">
-                <span className="min-w-0 truncate text-[15px] font-medium text-slate-800 dark:text-slate-100">{i.courseName}</span>
-                <span className="shrink-0 text-sm tabular-nums text-slate-500 dark:text-slate-400">
+                <span className="min-w-0 truncate text-sm font-medium text-slate-800 dark:text-slate-100">{i.courseName}</span>
+                <span className="shrink-0 text-sm tabular-nums text-slate-600 dark:text-slate-400">
                   <span className="text-base font-semibold text-slate-900 dark:text-white">{i.absences}</span> {absencesLabel(i.absences, locale, t.cards.absences)}
                   {i.excused ? <span className="ml-1 text-xs">({i.excused} {t.cards.excused})</span> : null}
                 </span>
@@ -140,7 +140,7 @@ function AttendanceCard({ card }: { card: Extract<Card, { type: "attendance" }> 
                 </div>
                 <span className="w-12 shrink-0 text-right text-xs font-semibold tabular-nums text-slate-600 dark:text-slate-300">{i.attendancePercent}%</span>
               </div>
-              <div className="mt-1.5 text-xs text-slate-500 dark:text-slate-400">{fmt(t.cards.held, { held: i.held, total: i.totalLessons })}</div>
+              <div className="mt-1.5 text-xs text-slate-600 dark:text-slate-400">{fmt(t.cards.held, { held: i.held, total: i.totalLessons })}</div>
             </li>
           );
         })}
@@ -153,9 +153,9 @@ function ScheduleCard({ card }: { card: Extract<Card, { type: "schedule" }> }) {
   const { t, fmt } = useI18n();
   const d = useDate();
   return (
-    <Shell icon={CalendarDays} title={t.cards.schedule} aside={<span className="text-xs font-medium text-slate-500 dark:text-slate-400">{d.day(card.date)}</span>}>
+    <Shell icon={CalendarDays} title={t.cards.schedule} aside={<span className="text-xs font-medium text-slate-600 dark:text-slate-400">{d.day(card.date)}</span>}>
       {card.lessons.length === 0 ? (
-        <p className="py-2 text-sm text-slate-500 dark:text-slate-400">{t.cards.noLessons} 🎉</p>
+        <p className="py-2 text-sm text-slate-600 dark:text-slate-400">{t.cards.noLessons}</p>
       ) : (
         <ol className="space-y-2">
           {card.lessons.map((l) => {
@@ -168,19 +168,19 @@ function ScheduleCard({ card }: { card: Extract<Card, { type: "schedule" }> }) {
                 } ${l.cancelled ? "opacity-60" : ""}`}
               >
                 <div className="w-14 shrink-0 text-center">
-                  <div className="text-[11px] font-semibold uppercase text-slate-400">{fmt(t.cards.period, { n: l.period })}</div>
-                  <div className="mt-0.5 font-mono text-[13px] font-medium tabular-nums text-slate-700 dark:text-slate-200">{l.start}</div>
-                  <div className="font-mono text-[11px] tabular-nums text-slate-400">{l.end}</div>
+                  <div className="text-xs font-semibold uppercase text-slate-600 dark:text-slate-400">{fmt(t.cards.period, { n: l.period })}</div>
+                  <div className="mt-0.5 font-mono text-xs font-medium tabular-nums text-slate-700 dark:text-slate-200">{l.start}</div>
+                  <div className="font-mono text-xs tabular-nums text-slate-600 dark:text-slate-400">{l.end}</div>
                 </div>
                 <div className="min-w-0 flex-1">
-                  <div className={`text-[15px] font-medium text-slate-900 dark:text-white ${l.cancelled ? "line-through" : ""}`}>{l.courseName}</div>
-                  <div className="mt-0.5 text-xs text-slate-500 dark:text-slate-400">
+                  <div className={`text-sm font-medium text-slate-900 dark:text-white ${l.cancelled ? "line-through" : ""}`}>{l.courseName}</div>
+                  <div className="mt-0.5 text-xs text-slate-600 dark:text-slate-400">
                     {[l.lessonType, card.role === "teacher" ? l.group : l.teacher].filter(Boolean).join(" · ")}
                   </div>
                   <div className="mt-1.5 flex flex-wrap items-center gap-1.5">
-                    <span className="inline-flex items-center gap-1 rounded-md bg-slate-100 px-2 py-0.5 text-xs font-medium text-slate-700 dark:bg-white/5 dark:text-slate-200">
+                    <span className="inline-flex flex-wrap items-center gap-1 rounded-md bg-slate-100 px-2 py-0.5 text-xs font-medium text-slate-700 dark:bg-white/5 dark:text-slate-200">
                       <MapPin className="h-3 w-3" /> {t.cards.room} {l.room}
-                      {l.building ? <span className="text-slate-400">· {l.building}</span> : null}
+                      {l.building ? <span className="text-slate-600 dark:text-slate-400">· {l.building}</span> : null}
                     </span>
                     {l.changed && !l.cancelled ? (
                       <span className="inline-flex items-center gap-1 rounded-md bg-amber-100 px-2 py-0.5 text-xs font-medium text-amber-800 dark:bg-amber-400/10 dark:text-amber-300">
@@ -193,7 +193,7 @@ function ScheduleCard({ card }: { card: Extract<Card, { type: "schedule" }> }) {
                       </span>
                     ) : null}
                   </div>
-                  {l.note ? <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">{l.note}</p> : null}
+                  {l.note ? <p className="mt-1 text-xs text-slate-600 dark:text-slate-400">{l.note}</p> : null}
                 </div>
               </li>
             );
@@ -218,26 +218,26 @@ function CurrentClassCard({ card }: { card: Extract<Card, { type: "current_class
   }
   const isNow = card.status === "now";
   return (
-    <section className="overflow-hidden rounded-xl border border-indigo-200 bg-gradient-to-br from-indigo-50 to-white dark:border-indigo-400/20 dark:from-indigo-500/15 dark:to-slate-900/60">
+    <section className="overflow-hidden rounded-xl border border-indigo-200 bg-indigo-50 dark:border-indigo-400/20 dark:bg-indigo-500/15">
       <div className="flex items-stretch gap-4 p-4">
         <div className="flex w-[88px] shrink-0 flex-col items-center justify-center rounded-lg bg-indigo-600 px-2 py-3 text-white">
-          <span className="text-[11px] font-medium uppercase tracking-wide text-indigo-100">{t.cards.room}</span>
+          <span className="text-xs font-medium uppercase tracking-wide text-white">{t.cards.room}</span>
           <span className="text-2xl font-bold leading-tight tabular-nums">{l.room}</span>
         </div>
         <div className="min-w-0 flex-1">
           <div className="flex items-center gap-2">
-            <span className={`inline-flex items-center gap-1.5 rounded-full px-2 py-0.5 text-[11px] font-semibold uppercase tracking-wide ${isNow ? "bg-emerald-100 text-emerald-700 dark:bg-emerald-400/15 dark:text-emerald-300" : "bg-slate-200 text-slate-700 dark:bg-white/10 dark:text-slate-200"}`}>
+            <span className={`inline-flex items-center gap-1.5 rounded-full px-2 py-0.5 text-xs font-semibold uppercase tracking-wide ${isNow ? "bg-emerald-100 text-emerald-700 dark:bg-emerald-400/15 dark:text-emerald-300" : "bg-slate-200 text-slate-700 dark:bg-white/10 dark:text-slate-200"}`}>
               {isNow ? <span className="h-1.5 w-1.5 animate-pulse rounded-full bg-emerald-500" /> : null}
               {isNow ? t.cards.now : t.cards.next}
             </span>
             {card.otherDay ? (
               <span className="truncate text-xs font-medium text-slate-600 dark:text-slate-300">{d.day(l.date)}</span>
             ) : card.minutes !== null && card.minutes !== undefined ? (
-              <span className="text-xs text-slate-500 dark:text-slate-400">{fmt(isNow ? t.cards.minLeft : t.cards.minUntil, { n: d.duration(card.minutes) })}</span>
+              <span className="text-xs text-slate-600 dark:text-slate-400">{fmt(isNow ? t.cards.minLeft : t.cards.minUntil, { n: d.duration(card.minutes) })}</span>
             ) : null}
           </div>
-          <div className="mt-1.5 line-clamp-2 text-[17px] font-semibold leading-snug text-slate-900 dark:text-white">{l.courseName}</div>
-          <div className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-[13px] text-slate-600 dark:text-slate-300">
+          <div className="mt-1.5 line-clamp-2 text-lg font-semibold leading-snug text-slate-900 dark:text-white">{l.courseName}</div>
+          <div className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-slate-600 dark:text-slate-300">
             <span className="inline-flex items-center gap-1"><Clock className="h-3.5 w-3.5" /> {l.start}–{l.end}</span>
             {l.building ? <span className="inline-flex items-center gap-1"><Building2 className="h-3.5 w-3.5" /> {l.building}</span> : null}
           </div>
@@ -266,12 +266,12 @@ function HomeworkCard({ card }: { card: Extract<Card, { type: "homework" }> }) {
             <li key={a.id} className="py-3">
               <div className="flex items-center justify-between gap-2">
                 <span className="truncate text-xs font-medium text-indigo-600 dark:text-indigo-400">{a.courseName}</span>
-                <span className="shrink-0 rounded px-1.5 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-slate-500 ring-1 ring-inset ring-slate-200 dark:text-slate-400 dark:ring-white/10">
+                <span className="shrink-0 rounded px-1.5 py-0.5 text-xs font-semibold uppercase tracking-wide text-slate-600 ring-1 ring-inset ring-slate-200 dark:text-slate-400 dark:ring-white/10">
                   {a.source === "moodle" ? "Moodle" : a.source === "platonus" ? "Platonus" : "LMS"}
                 </span>
               </div>
-              <div className={`mt-1 text-[15px] font-medium text-slate-900 dark:text-white ${done ? "text-slate-500 line-through dark:text-slate-500" : ""}`}>{a.title}</div>
-              {a.description ? <p className="mt-1 line-clamp-2 text-[13px] leading-relaxed text-slate-600 dark:text-slate-400">{a.description}</p> : null}
+              <div className={`mt-1 text-sm font-medium text-slate-900 dark:text-white ${done ? "text-slate-600 line-through dark:text-slate-400" : ""}`}>{a.title}</div>
+              {a.description ? <p className="mt-1 line-clamp-2 text-xs leading-relaxed text-slate-600 dark:text-slate-400">{a.description}</p> : null}
               <div className="mt-2 flex flex-wrap items-center gap-2 text-xs">
                 {done ? (
                   <span className="inline-flex items-center gap-1 rounded-md bg-emerald-100 px-2 py-0.5 font-medium text-emerald-700 dark:bg-emerald-400/10 dark:text-emerald-300">
@@ -300,7 +300,7 @@ function HomeworkCard({ card }: { card: Extract<Card, { type: "homework" }> }) {
                 <ul className="mt-2 space-y-1">
                   {a.materials.map((m) => (
                     <li key={m.title} className="flex items-center gap-1.5 text-xs text-slate-600 dark:text-slate-400">
-                      <FileText className="h-3.5 w-3.5 shrink-0 text-slate-400" />
+                      <FileText className="h-3.5 w-3.5 shrink-0 text-slate-600 dark:text-slate-400" />
                       {m.url ? (
                         <a href={m.url} target="_blank" rel="noopener noreferrer" className="hover:underline">{m.title}</a>
                       ) : (
@@ -332,14 +332,14 @@ function GpaLink() {
   return (
     <Link
       href="/gpa"
-      className="group flex items-center gap-3 rounded-xl border border-indigo-200 bg-gradient-to-r from-indigo-50 to-mint-100/60 px-4 py-3 transition hover:shadow-md dark:border-indigo-400/20 dark:from-indigo-500/15 dark:to-mint-500/10"
+      className="group flex items-center gap-3 rounded-xl border border-indigo-200 bg-indigo-50 px-4 py-3 transition dark:border-indigo-400/20 dark:bg-indigo-500/15"
     >
-      <span className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-gradient-to-br from-indigo-500 to-mint-500 text-white shadow-md">
+      <span className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-indigo-600 text-white shadow-md">
         <Calculator className="h-[18px] w-[18px]" aria-hidden />
       </span>
       <span className="min-w-0 flex-1">
-        <span className="block text-[14px] font-semibold text-slate-900 dark:text-white">{t.gpa.open}</span>
-        <span className="block text-[12.5px] text-slate-600 dark:text-slate-300">{t.gpa.menuDesc}</span>
+        <span className="block text-sm font-semibold text-slate-900 dark:text-white">{t.gpa.open}</span>
+        <span className="block text-xs text-slate-600 dark:text-slate-300">{t.gpa.menuDesc}</span>
       </span>
       <ChevronRight className="h-4 w-4 shrink-0 text-indigo-500 transition group-hover:translate-x-0.5" aria-hidden />
     </Link>
@@ -352,7 +352,7 @@ function GradesTable({ card }: { card: Extract<Card, { type: "grades" }> }) {
   return (
     <Shell icon={TrendingUp} title={t.cards.grades}>
       <div className="-mx-1">
-        <div className="flex items-center gap-2 px-1 pb-1.5 text-[11px] font-semibold uppercase tracking-wide text-slate-400">
+        <div className="flex items-center gap-2 px-1 pb-1.5 text-xs font-semibold uppercase tracking-wide text-slate-600 dark:text-slate-400">
           <span className="min-w-0 flex-1" />
           <span className={cell}>{t.cards.rk1}</span>
           <span className={cell}>{t.cards.rk2}</span>
@@ -393,12 +393,12 @@ function RoomsCard({ card }: { card: Extract<Card, { type: "rooms" }> }) {
               {r.code.length > 5 ? <MapPin className="h-5 w-5" /> : r.code}
             </div>
             <div className="min-w-0">
-              <div className="text-[15px] font-medium text-slate-900 dark:text-white">{r.code.length > 5 ? r.code : `${t.cards.room} ${r.code}`}</div>
-              <div className="text-xs text-slate-500 dark:text-slate-400">
+              <div className="text-sm font-medium text-slate-900 dark:text-white">{r.code.length > 5 ? r.code : `${t.cards.room} ${r.code}`}</div>
+              <div className="text-xs text-slate-600 dark:text-slate-400">
                 {r.building}
                 {r.floor !== null && r.floor !== undefined ? ` · ${r.floor === 0 ? t.cards.basement : fmt(t.cards.floor, { n: r.floor })}` : ""}
               </div>
-              {r.description ? <p className="mt-1 text-[13px] leading-relaxed text-slate-600 dark:text-slate-300">{r.description}</p> : null}
+              {r.description ? <p className="mt-1 text-xs leading-relaxed text-slate-600 dark:text-slate-300">{r.description}</p> : null}
               {r.mapUrl ? (
                 <a href={r.mapUrl} target="_blank" rel="noopener noreferrer" className="mt-1 inline-flex min-h-8 items-center gap-1 text-xs font-medium text-indigo-600 hover:underline dark:text-indigo-400">
                   {t.cards.map} <ExternalLink className="h-3 w-3" />
@@ -431,21 +431,21 @@ function FinanceCard({ card }: { card: Extract<Card, { type: "finance" }> }) {
       </div>
       <dl className="mt-3 grid grid-cols-3 gap-3 text-sm">
         <div>
-          <dt className="text-xs text-slate-500 dark:text-slate-400">{t.cards.contract}</dt>
+          <dt className="text-xs text-slate-600 dark:text-slate-400">{t.cards.contract}</dt>
           <dd className="mt-0.5 font-semibold tabular-nums">{d.money(f.contractAmount, f.currency)}</dd>
         </div>
         <div>
-          <dt className="text-xs text-slate-500 dark:text-slate-400">{t.cards.paid}</dt>
+          <dt className="text-xs text-slate-600 dark:text-slate-400">{t.cards.paid}</dt>
           <dd className="mt-0.5 font-semibold tabular-nums text-emerald-600 dark:text-emerald-400">{d.money(f.paidAmount, f.currency)}</dd>
         </div>
         <div>
-          <dt className="text-xs text-slate-500 dark:text-slate-400">{t.cards.debt}</dt>
-          <dd className={`mt-0.5 font-semibold tabular-nums ${f.debt > 0 ? "text-amber-600 dark:text-amber-400" : ""}`}>{d.money(f.debt, f.currency)}</dd>
+          <dt className="text-xs text-slate-600 dark:text-slate-400">{t.cards.debt}</dt>
+          <dd className={`mt-0.5 font-semibold tabular-nums ${f.debt > 0 ? "text-amber-700 dark:text-amber-400" : ""}`}>{d.money(f.debt, f.currency)}</dd>
         </div>
       </dl>
       {f.nextDueDate && f.debt > 0 ? (
-        <p className="mt-3 flex items-center gap-1.5 border-t border-slate-100 pt-3 text-[13px] text-slate-600 dark:border-white/5 dark:text-slate-300">
-          <CalendarDays className="h-4 w-4 text-slate-400" /> {t.cards.nextDue}: <span className="font-medium">{d.day(f.nextDueDate)}</span>
+        <p className="mt-3 flex items-center gap-1.5 border-t border-slate-100 pt-3 text-xs text-slate-600 dark:border-white/5 dark:text-slate-300">
+          <CalendarDays className="h-4 w-4 text-slate-600 dark:text-slate-400" /> {t.cards.nextDue}: <span className="font-medium">{d.day(f.nextDueDate)}</span>
         </p>
       ) : null}
     </Shell>
@@ -456,31 +456,31 @@ function PlanCard({ card }: { card: Extract<Card, { type: "plan" }> }) {
   const { t, fmt, locale } = useI18n();
   const d = useDate();
   return (
-    <section className="overflow-hidden rounded-xl border border-indigo-200 bg-gradient-to-br from-indigo-50 to-white dark:border-indigo-400/20 dark:from-indigo-500/15 dark:to-slate-900/60">
+    <section className="overflow-hidden rounded-xl border border-indigo-200 bg-indigo-50 dark:border-indigo-400/20 dark:bg-indigo-500/15">
       <div className="flex items-center gap-3 border-b border-indigo-100 px-4 py-3 dark:border-white/5">
-        <span className="inline-flex h-9 w-9 items-center justify-center rounded-lg bg-gradient-to-br from-indigo-500 to-mint-500 text-white shadow-md">
+        <span className="inline-flex h-9 w-9 items-center justify-center rounded-lg bg-indigo-600 text-white shadow-md">
           <CalendarDays className="h-[18px] w-[18px]" />
         </span>
         <div className="min-w-0 flex-1">
-          <div className="text-[14.5px] font-semibold">{t.planner.title}</div>
-          <div className="text-[12.5px] text-slate-500 dark:text-slate-400">{fmt(t.planner.summary, { n: card.sessions, h: card.hours, e: card.exams.length })}</div>
+          <div className="text-sm font-semibold">{t.planner.title}</div>
+          <div className="text-xs text-slate-600 dark:text-slate-400">{fmt(t.planner.summary, { n: card.sessions, h: card.hours, e: card.exams.length })}</div>
         </div>
       </div>
       <ul className="divide-y divide-indigo-100/70 px-4 dark:divide-white/5">
         {card.preview.map((p, i) => (
           <li key={i} className="flex items-center gap-3 py-2.5">
-            <div className="w-20 shrink-0 text-[12px] text-slate-500">
+            <div className="w-20 shrink-0 text-xs text-slate-600 dark:text-slate-400">
               <div className="font-medium text-slate-700 first-letter:uppercase dark:text-slate-300">{d.day(p.date).split(",")[0]}</div>
               <div className="font-mono tabular-nums">{p.start}</div>
             </div>
             <div className="min-w-0">
-              <div className="truncate text-[13px] font-semibold text-indigo-700 dark:text-indigo-300">{p.courseName}</div>
-              <div className="truncate text-[13.5px]">{p.title}</div>
+              <div className="truncate text-xs font-semibold text-indigo-700 dark:text-indigo-300">{p.courseName}</div>
+              <div className="truncate text-xs">{p.title}</div>
             </div>
           </li>
         ))}
       </ul>
-      <Link href="/planner" className="flex items-center justify-between gap-2 border-t border-indigo-100 px-4 py-3 text-[13.5px] font-semibold text-indigo-600 transition hover:bg-indigo-50 dark:border-white/5 dark:text-indigo-300 dark:hover:bg-white/5">
+      <Link href="/planner" className="flex items-center justify-between gap-2 border-t border-indigo-100 px-4 py-3 text-xs font-semibold text-indigo-600 transition hover:bg-indigo-50 dark:border-white/5 dark:text-indigo-300 dark:hover:bg-white/5">
         {t.planner.open}
         <ChevronRight className="h-4 w-4" />
       </Link>
@@ -492,7 +492,7 @@ function PlanCard({ card }: { card: Extract<Card, { type: "plan" }> }) {
 function AtRiskCard({ card }: { card: Extract<Card, { type: "at_risk" }> }) {
   const { t, fmt } = useI18n();
   return (
-    <Shell icon={UsersRound} title={t.cards.atRisk} aside={<span className="text-xs font-semibold tabular-nums text-slate-500 dark:text-slate-400">{card.items.length}</span>}>
+    <Shell icon={UsersRound} title={t.cards.atRisk} aside={<span className="text-xs font-semibold tabular-nums text-slate-600 dark:text-slate-400">{card.items.length}</span>}>
       {card.items.length === 0 ? (
         <p className="flex items-center gap-2 py-1 text-sm text-slate-600 dark:text-slate-300">
           <CircleCheck className="h-4 w-4 text-emerald-500" /> {t.cards.atRiskNone}
@@ -506,7 +506,7 @@ function AtRiskCard({ card }: { card: Extract<Card, { type: "at_risk" }> }) {
             return (
               <li key={`${s.studentName}-${s.groupCode}-${s.courseName}`} className="flex items-center gap-3 py-2.5">
                 <span
-                  className={`inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-xs font-bold text-white ${critical ? "bg-gradient-to-br from-red-500 to-rose-600" : "bg-gradient-to-br from-amber-400 to-orange-500"}`}
+                  className={`inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-xs font-bold text-white ${critical ? "bg-red-600" : "bg-amber-700"}`}
                 >
                   {s.studentName
                     .split(/\s+/)
@@ -516,12 +516,12 @@ function AtRiskCard({ card }: { card: Extract<Card, { type: "at_risk" }> }) {
                 </span>
                 <div className="min-w-0 flex-1">
                   <div className="flex items-baseline justify-between gap-2">
-                    <span className="truncate text-[15px] font-medium text-slate-900 dark:text-white">{s.studentName}</span>
-                    <span className={`shrink-0 text-xs font-semibold ${critical ? "text-red-600 dark:text-red-400" : "text-amber-600 dark:text-amber-400"}`}>
+                    <span className="truncate text-sm font-medium text-slate-900 dark:text-white">{s.studentName}</span>
+                    <span className={`shrink-0 text-xs font-semibold ${critical ? "text-red-600 dark:text-red-400" : "text-amber-700 dark:text-amber-400"}`}>
                       {critical ? t.cards.limitReached : fmt(t.cards.remaining, { n: s.remainingBeforeLimit })}
                     </span>
                   </div>
-                  <div className="mt-0.5 text-xs text-slate-500 dark:text-slate-400">
+                  <div className="mt-0.5 text-xs text-slate-600 dark:text-slate-400">
                     {s.groupCode ?? "—"} · {fmt(t.cards.semesterOf, { n: unexcused, limit: s.maxAbsences })}
                     {s.courseName ? ` · ${fmt(t.cards.mostIn, { course: s.courseName })}` : ""}
                   </div>

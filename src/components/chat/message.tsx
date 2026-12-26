@@ -21,6 +21,7 @@ import {
 } from "lucide-react";
 import { useEffect, useState } from "react";
 import { BrandMark } from "@/components/brand";
+import { Crystal } from "@/components/crystal";
 import { useI18n } from "@/lib/i18n/provider";
 import type { AssistantResponse } from "@/lib/ai/types";
 import { DataCards } from "./data-cards";
@@ -40,14 +41,14 @@ export function UserBubble({ content, attachment }: { content: string; attachmen
           <img src={attachment.thumb} alt={attachment.name} className="max-h-40 max-w-[60%] rounded-2xl rounded-br-md object-cover shadow-lg ring-1 ring-black/5 dark:ring-white/10" />
         ) : (
           <span className="inline-flex max-w-[85%] items-center gap-2.5 rounded-2xl rounded-br-md border border-slate-200 bg-white/80 px-3 py-2 shadow-sm dark:border-white/10 dark:bg-slate-900/60">
-            <span className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-red-500 text-[10px] font-bold text-white">
+            <span className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-red-500 text-xs font-bold text-white">
               {attachment.kind === "pdf" ? "PDF" : <FileText className="h-4 w-4" />}
             </span>
-            <span className="truncate text-[13.5px] font-medium">{attachment.name}</span>
+            <span className="truncate text-xs font-medium">{attachment.name}</span>
           </span>
         )
       ) : null}
-      <div className="max-w-[85%] whitespace-pre-wrap break-words rounded-2xl rounded-br-md bg-gradient-to-br from-indigo-500 to-indigo-700 px-4 py-2.5 text-[15px] leading-relaxed text-white shadow-lg shadow-indigo-600/25 sm:max-w-[75%]">
+      <div className="max-w-[85%] whitespace-pre-wrap break-words rounded-2xl rounded-br-md bg-indigo-600 px-4 py-2.5 text-sm leading-relaxed text-white sm:max-w-[75%]">
         {content}
       </div>
     </motion.div>
@@ -108,14 +109,13 @@ export function AssistantMessage({
       <Avatar />
       <div className="min-w-0 flex-1 space-y-3">
         {notice ? (
-          <p className="flex items-start gap-2 rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-[13px] leading-snug text-amber-900 dark:border-amber-400/20 dark:bg-amber-400/[0.07] dark:text-amber-200">
+          <p className="flex items-start gap-2 rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-xs leading-snug text-amber-900 dark:border-amber-400/20 dark:bg-amber-400/[0.07] dark:text-amber-200">
             <Info className="mt-0.5 h-4 w-4 shrink-0" aria-hidden />
             {notice}
           </p>
         ) : null}
 
-        <div className="relative overflow-hidden rounded-2xl rounded-tl-md border border-slate-200/80 bg-white/75 px-4 py-3 text-[15px] leading-relaxed text-slate-800 shadow-sm backdrop-blur-md dark:border-white/10 dark:bg-slate-900/55 dark:text-slate-200">
-          <span aria-hidden className={`absolute inset-y-0 left-0 w-[3px] bg-gradient-to-b ${isRules ? "from-emerald-400 to-teal-500" : "from-indigo-400 via-indigo-600 to-mint-400"}`} />
+        <div className="relative overflow-hidden rounded-2xl rounded-tl-md border border-slate-200/80 bg-white px-4 py-3 text-sm leading-relaxed text-slate-800 shadow-sm dark:border-white/10 dark:bg-slate-900/55 dark:text-slate-200">
           <RichText text={r.reply} />
         </div>
 
@@ -123,17 +123,17 @@ export function AssistantMessage({
 
         {sources.length ? (
           <div className="rounded-xl border border-slate-200 px-3.5 py-3 dark:border-white/10">
-            <p className="mb-2 text-[12px] font-semibold uppercase tracking-wide text-slate-500 dark:text-slate-400">{t.chat.sources}</p>
+            <p className="mb-2 text-xs font-semibold uppercase tracking-wide text-slate-600 dark:text-slate-400">{t.chat.sources}</p>
             <ol className="space-y-1.5">
               {sources.map((s) => (
-                <li key={s.n} className="flex items-start gap-2 text-[13px] leading-snug">
-                  <span className="mt-px inline-flex h-4 min-w-4 shrink-0 items-center justify-center rounded bg-indigo-100 px-1 font-mono text-[10px] font-semibold text-indigo-700 dark:bg-indigo-500/20 dark:text-indigo-200">
+                <li key={s.n} className="flex items-start gap-2 text-xs leading-snug">
+                  <span className="mt-px inline-flex h-4 min-w-4 shrink-0 items-center justify-center rounded bg-indigo-100 px-1 font-mono text-xs font-semibold text-indigo-700 dark:bg-indigo-500/20 dark:text-indigo-200">
                     {s.n}
                   </span>
                   {s.kind === "data" ? (
                     <Database className="mt-px h-3.5 w-3.5 shrink-0 text-emerald-500" aria-hidden />
                   ) : (
-                    <FileText className="mt-px h-3.5 w-3.5 shrink-0 text-slate-400" aria-hidden />
+                    <FileText className="mt-px h-3.5 w-3.5 shrink-0 text-slate-600 dark:text-slate-400" aria-hidden />
                   )}
                   <span className="min-w-0 text-slate-700 dark:text-slate-300">
                     {/^https?:\/\//.test(s.source) ? (
@@ -143,8 +143,8 @@ export function AssistantMessage({
                     ) : (
                       <span className="font-medium">{s.title}</span>
                     )}
-                    {s.section ? <span className="text-slate-500 dark:text-slate-400">, {t.chat.section} {s.section}</span> : null}
-                    {s.heading && s.heading !== s.title ? <span className="text-slate-500 dark:text-slate-400">{s.kind === "data" ? " · " : " — "}{s.heading}</span> : null}
+                    {s.section ? <span className="text-slate-600 dark:text-slate-400">, {t.chat.section} {s.section}</span> : null}
+                    {s.heading && s.heading !== s.title ? <span className="text-slate-600 dark:text-slate-400">{s.kind === "data" ? " · " : " — "}{s.heading}</span> : null}
                   </span>
                 </li>
               ))}
@@ -152,7 +152,7 @@ export function AssistantMessage({
           </div>
         ) : null}
 
-        <div className="flex flex-wrap items-center gap-x-1 gap-y-1 text-[12px] text-slate-500 dark:text-slate-400">
+        <div className="flex flex-wrap items-center gap-x-1 gap-y-1 text-xs text-slate-600 dark:text-slate-400">
           <span
             className={`inline-flex h-7 items-center gap-1.5 rounded-md px-2 font-medium ${
               isRules
@@ -168,7 +168,7 @@ export function AssistantMessage({
               <CircleStop className="h-3.5 w-3.5" aria-hidden /> {t.chat.stopped}
             </span>
           ) : null}
-          {r.model ? <span className="hidden max-w-[160px] truncate px-1 font-mono text-[11px] sm:inline">{r.model}</span> : null}
+          {r.model ? <span className="hidden max-w-[160px] truncate px-1 font-mono text-xs sm:inline">{r.model}</span> : null}
           {r.totalMs ? <span className="px-1 font-mono tabular-nums">{fmt(t.chat.ms, { ms: r.totalMs })}</span> : null}
           <span className="ml-auto flex items-center">
             {onRate ? (
@@ -307,13 +307,12 @@ export function StreamingMessage({ text, label }: { text: string; label: string 
     <motion.div {...enter} className="flex gap-3" aria-live="polite" aria-busy="true">
       <Avatar />
       <div className="min-w-0 flex-1 space-y-2">
-        <div className="relative overflow-hidden rounded-2xl rounded-tl-md border border-slate-200/80 bg-white/75 px-4 py-3 text-[15px] leading-relaxed text-slate-800 shadow-sm backdrop-blur-md dark:border-white/10 dark:bg-slate-900/55 dark:text-slate-200">
-          <span aria-hidden className="absolute inset-y-0 left-0 w-[3px] animate-pulse bg-gradient-to-b from-indigo-400 via-indigo-600 to-mint-400" />
+        <div className="relative overflow-hidden rounded-2xl rounded-tl-md border border-slate-200/80 bg-white px-4 py-3 text-sm leading-relaxed text-slate-800 shadow-sm dark:border-white/10 dark:bg-slate-900/55 dark:text-slate-200">
           <div className="typing-caret">
             <RichText text={text || "​"} />
           </div>
         </div>
-        <p className="text-shimmer animate-shimmer pl-1 text-[12px] font-medium">{label}</p>
+        <p className="text-shimmer animate-shimmer pl-1 text-xs font-medium">{label}</p>
       </div>
     </motion.div>
   );
@@ -323,16 +322,8 @@ export function ThinkingMessage({ label }: { label: string }) {
   return (
     <motion.div {...enter} className="flex gap-3" role="status" aria-live="polite">
       <Avatar />
-      <div className="inline-flex items-center gap-3 rounded-2xl rounded-tl-md border border-slate-200/80 bg-white/75 px-4 py-3 shadow-sm backdrop-blur-md dark:border-white/10 dark:bg-slate-900/55">
-        <span className="flex gap-1" aria-hidden>
-          {[0, 1, 2].map((i) => (
-            <span
-              key={i}
-              className={`h-1.5 w-1.5 animate-pulse-dot rounded-full ${i === 1 ? "bg-mint-400" : "bg-indigo-500"}`}
-              style={{ animationDelay: `${i * 160}ms` }}
-            />
-          ))}
-        </span>
+      <div className="inline-flex items-center gap-3 rounded-2xl rounded-tl-md border border-slate-200/80 bg-white px-4 py-3 shadow-sm dark:border-white/10 dark:bg-slate-900/55">
+        <Crystal className="-my-1 h-9 w-6" speed={9} />
         <AnimatePresence mode="wait">
           <motion.span
             key={label}
@@ -340,7 +331,7 @@ export function ThinkingMessage({ label }: { label: string }) {
             animate={{ opacity: 1, y: 0 }}
             exit={{ opacity: 0, y: -4 }}
             transition={{ duration: 0.18 }}
-            className="text-shimmer animate-shimmer text-[13px] font-medium"
+            className="text-shimmer animate-shimmer text-xs font-medium"
           >
             {label}
           </motion.span>

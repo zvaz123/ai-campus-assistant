@@ -1,9 +1,10 @@
 "use client";
 
 import { AnimatePresence, motion } from "framer-motion";
-import { Check, EyeOff, LoaderCircle, PartyPopper, ShieldAlert, Trophy, X } from "lucide-react";
+import { Check, EyeOff, LoaderCircle, ShieldAlert, Trophy, X } from "lucide-react";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { BrandMark } from "@/components/brand";
+import { Crystal, Facets, FACETS_TOTAL } from "@/components/crystal";
 import { dictionaries } from "@/lib/i18n/dictionaries";
 import type { Locale } from "@/lib/i18n/locales";
 import { useI18n } from "@/lib/i18n/provider";
@@ -161,10 +162,7 @@ export function PollPlayer({ code }: { code: string }) {
 
   const shell = (children: React.ReactNode) => (
     <div className="relative isolate flex min-h-dvh flex-col items-center overflow-hidden bg-slate-950 px-5 py-8 text-white">
-      <div aria-hidden className="pointer-events-none absolute inset-0 -z-10">
-        <div className="absolute -left-[30%] -top-[10%] h-[380px] w-[380px] animate-aurora rounded-full bg-indigo-600/30 blur-[100px]" />
-        <div className="absolute -right-[30%] bottom-[-10%] h-[380px] w-[380px] animate-aurora-slow rounded-full bg-rose-500/20 blur-[100px]" />
-      </div>
+      <Facets className="-z-10" />
       <div className="flex w-full max-w-md items-center justify-between">
         <BrandMark size={34} />
         {view?.joined ? (
@@ -200,7 +198,7 @@ export function PollPlayer({ code }: { code: string }) {
             autoFocus
             className="h-14 w-full rounded-2xl border border-white/15 bg-white/10 px-4 text-center text-lg font-semibold text-white outline-none placeholder:text-white/40 focus:border-indigo-400"
           />
-          <button type="submit" disabled={!name.trim() || busy} className="h-14 w-full rounded-2xl bg-gradient-to-r from-indigo-500 to-indigo-700 text-lg font-bold shadow-lg disabled:opacity-50">
+          <button type="submit" disabled={!name.trim() || busy} className="h-14 w-full rounded-2xl bg-indigo-600 text-lg font-bold shadow-lg disabled:opacity-50">
             {busy ? <LoaderCircle className="mx-auto h-6 w-6 animate-spin" /> : t.live.enter}
           </button>
         </form>
@@ -211,7 +209,7 @@ export function PollPlayer({ code }: { code: string }) {
   if (view.finished) {
     return shell(
       <motion.div initial={{ opacity: 0, scale: 0.9 }} animate={{ opacity: 1, scale: 1 }} className="text-center">
-        <PartyPopper className="mx-auto h-16 w-16 text-amber-300" />
+        <Crystal lit={FACETS_TOTAL} className="mx-auto h-60 w-40" />
         <h1 className="mt-4 text-3xl font-bold">{t.live.thanks}</h1>
         {view.graded && view.rank !== null ? (
           <>
@@ -228,12 +226,10 @@ export function PollPlayer({ code }: { code: string }) {
   if (view.current < 0 || !view.question) {
     return shell(
       <div className="text-center">
-        <motion.div animate={{ scale: [1, 1.08, 1] }} transition={{ duration: 1.6, repeat: Infinity }} className="mx-auto inline-flex h-20 w-20 items-center justify-center rounded-full bg-white/10">
-          <Check className="h-10 w-10 text-emerald-300" />
-        </motion.div>
+        <Crystal lit={FACETS_TOTAL} className="mx-auto h-60 w-40" />
         <h1 className="mt-5 text-2xl font-bold">{t.live.youreIn}</h1>
         <p className="mt-2 text-white/70">{t.live.waitStart}</p>
-        {view.graded ? <p className="mt-6 text-sm text-white/70">⚡ {t.live.fast}</p> : null}
+        {view.graded ? <p className="mt-6 text-sm text-white/70">{t.live.fast}</p> : null}
         {view.strict ? (
           <p className="mt-4 flex items-start gap-2 rounded-2xl bg-amber-400/15 p-3 text-left text-sm text-amber-100">
             <ShieldAlert className="mt-0.5 h-5 w-5 shrink-0 text-amber-300" /> {t.live.strictWarn}
@@ -263,7 +259,7 @@ export function PollPlayer({ code }: { code: string }) {
             key="fb"
             initial={{ opacity: 0, scale: 0.8 }}
             animate={{ opacity: 1, scale: 1 }}
-            className={`mt-6 flex flex-col items-center rounded-3xl p-6 ${right ? "bg-emerald-500" : wrong ? "bg-rose-500" : "bg-white/10"}`}
+            className={`mt-6 flex flex-col items-center rounded-3xl p-6 ${right ? "bg-emerald-700" : wrong ? "bg-rose-700" : "bg-white/10"}`}
           >
             {right ? <Check className="h-14 w-14" strokeWidth={3} /> : wrong ? <X className="h-14 w-14" strokeWidth={3} /> : null}
             <p className="mt-2 text-2xl font-bold">{right ? t.live.correct : wrong ? t.live.wrong : t.live.noAnswer}</p>
@@ -296,7 +292,7 @@ export function PollPlayer({ code }: { code: string }) {
               disabled={answered || closed || busy}
               onClick={() => answer(i)}
               whileTap={{ scale: 0.96 }}
-              className={`flex min-h-16 items-center gap-3 rounded-2xl px-4 py-3 text-left text-[17px] font-semibold shadow-lg transition ${st.bg} ${
+              className={`flex min-h-16 items-center gap-3 rounded-2xl px-4 py-3 text-left text-lg font-semibold shadow-lg transition ${st.bg} ${
                 (answered && !mine) || (closed && !mine) ? "opacity-35" : ""
               } ${mine ? `ring-4 ${st.ring}` : ""}`}
             >
@@ -317,8 +313,9 @@ export function PollCodeEntry() {
   const { t } = useI18n();
   const [code, setCode] = useState("");
   return (
-    <div className="flex min-h-dvh flex-col items-center justify-center bg-slate-950 px-5 text-white">
-      <BrandMark size={44} />
+    <div className="relative isolate flex min-h-dvh flex-col items-center justify-center bg-slate-950 px-5 text-white">
+      <Facets className="-z-10" />
+      <Crystal className="h-44 w-28" />
       <h1 className="mt-6 text-2xl font-bold">{t.live.enterCode}</h1>
       <form
         onSubmit={(e) => {
@@ -335,7 +332,7 @@ export function PollCodeEntry() {
           autoFocus
           className="h-16 w-full rounded-2xl border border-white/15 bg-white/10 text-center font-mono text-3xl font-bold tracking-[0.3em] outline-none focus:border-indigo-400"
         />
-        <button type="submit" disabled={code.length !== 6} className="h-14 w-full rounded-2xl bg-gradient-to-r from-indigo-500 to-indigo-700 text-lg font-bold disabled:opacity-50">
+        <button type="submit" disabled={code.length !== 6} className="h-14 w-full rounded-2xl bg-indigo-600 text-lg font-bold disabled:opacity-50">
           {t.live.enter}
         </button>
       </form>

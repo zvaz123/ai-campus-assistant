@@ -26,7 +26,36 @@ body {
   border-radius: 6px;
 }
 
+h1,
+.font-display {
+  font-family: var(--font-geologica), var(--font-golos), sans-serif;
+  font-variation-settings: "SHRP" 100;
+}
+h1 {
+  text-wrap: balance;
+  letter-spacing: -0.035em;
+}
+
 @layer utilities {
+  /* Огранённая плоскость: грани с чёткими рёбрами вместо плавного градиента */
+  .facet {
+    background-color: #3a63cf;
+    background-image: conic-gradient(from 18deg at 74% 30%, #4570e0 0 62deg, #2c57c0 62deg 138deg, #24479c 138deg 205deg, #2f5fcb 205deg 282deg, #3a66d6 282deg);
+  }
+  /* Силуэт кристалла для иконок разделов */
+  .gem {
+    clip-path: polygon(50% 0, 96% 25%, 86% 74%, 50% 100%, 14% 74%, 4% 25%);
+    background-image: conic-gradient(from 0deg at 50% 46%, #5482ec 0 62deg, #2f82d2 62deg 118deg, #3a9488 118deg 180deg, #1f5baa 180deg 242deg, #2c57c0 242deg 298deg, #6c97f2 298deg);
+  }
+  /* Едва заметные рёбра на фоне страниц */
+  .stone {
+    background-image: linear-gradient(118deg, rgb(69 112 224 / 0.07) 0 24%, transparent 24.1%), linear-gradient(64deg, transparent 0 71%, rgb(82 183 169 / 0.06) 71.1%), linear-gradient(152deg, transparent 0 58%, rgb(69 112 224 / 0.05) 58.1%);
+    background-attachment: fixed;
+  }
+  .dark .stone {
+    background-image: linear-gradient(118deg, rgb(69 112 224 / 0.09) 0 24%, transparent 24.1%), linear-gradient(64deg, transparent 0 71%, rgb(82 183 169 / 0.07) 71.1%), linear-gradient(152deg, transparent 0 58%, rgb(69 112 224 / 0.08) 58.1%);
+  }
+
   .no-scrollbar::-webkit-scrollbar {
     display: none;
   }
@@ -39,33 +68,6 @@ body {
   .thin-scroll {
     scrollbar-width: thin;
     scrollbar-color: rgb(148 163 184 / 0.35) transparent;
-  }
-
-  /* Тонкая сетка-«миллиметровка» с затуханием к краям */
-  .bg-grid {
-    background-image:
-      linear-gradient(to right, rgb(69 112 224 / 0.07) 1px, transparent 1px),
-      linear-gradient(to bottom, rgb(69 112 224 / 0.07) 1px, transparent 1px);
-    background-size: 32px 32px;
-    mask-image: radial-gradient(ellipse 80% 60% at 50% 0%, black 30%, transparent 75%);
-    -webkit-mask-image: radial-gradient(ellipse 80% 60% at 50% 0%, black 30%, transparent 75%);
-  }
-  .dark .bg-grid {
-    background-image:
-      linear-gradient(to right, rgb(255 255 255 / 0.045) 1px, transparent 1px),
-      linear-gradient(to bottom, rgb(255 255 255 / 0.045) 1px, transparent 1px);
-  }
-
-  /* Переливающийся фирменный градиент для заголовков */
-  .text-brand-gradient {
-    background-image: linear-gradient(100deg, #2c57c0 0%, #4570e0 35%, #52b7a9 65%, #4570e0 100%);
-    background-size: 200% auto;
-    -webkit-background-clip: text;
-    background-clip: text;
-    color: transparent;
-  }
-  .dark .text-brand-gradient {
-    background-image: linear-gradient(100deg, #abc6fe 0%, #6c97f2 35%, #88dccb 65%, #6c97f2 100%);
   }
 
   /* Блик, пробегающий по тексту «думаю…» */

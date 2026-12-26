@@ -6,6 +6,7 @@ import Link from "next/link";
 import QRCode from "qrcode";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Brand } from "@/components/brand";
+import { Crystal, Facets, facetsFor, FACETS_TOTAL } from "@/components/crystal";
 import { ThemeToggle } from "@/components/theme-toggle";
 import { LangPicker } from "@/components/lang-picker";
 import { isLocale, type Locale } from "@/lib/i18n/locales";
@@ -86,45 +87,45 @@ function Editor({ onStart, busy }: { onStart: (title: string, qs: DraftQ[], stri
   return (
     <div className="mx-auto w-full max-w-3xl">
       <div className="flex items-center gap-4">
-        <span className="inline-flex h-14 w-14 shrink-0 items-center justify-center rounded-2xl bg-gradient-to-br from-rose-500 via-amber-500 to-emerald-500 text-white shadow-lg">
+        <span className="gem inline-flex h-16 w-16 shrink-0 items-center justify-center text-white">
           <Presentation className="h-7 w-7" />
         </span>
         <div>
-          <h1 className="text-2xl font-bold tracking-tight sm:text-3xl">{t.live.title}</h1>
-          <p className="mt-1 text-[14px] leading-snug text-slate-600 dark:text-slate-400">{t.live.intro}</p>
+          <h1 className="text-3xl font-bold sm:text-4xl">{t.live.title}</h1>
+          <p className="mt-1 text-sm leading-snug text-slate-600 dark:text-slate-400">{t.live.intro}</p>
         </div>
       </div>
 
-      {imported ? <p className="mt-5 rounded-xl bg-violet-50 px-3 py-2 text-sm font-medium text-violet-700 dark:bg-violet-500/10 dark:text-violet-300">{t.live.imported}</p> : null}
+      {imported ? <p className="mt-5 rounded-xl bg-indigo-50 px-3 py-2 text-sm font-medium text-indigo-700 dark:bg-indigo-500/10 dark:text-indigo-300">{t.live.imported}</p> : null}
 
       <div className="mt-6 flex flex-wrap items-center gap-2">
         <LangPicker value={lang} onChange={setLang} label={t.live.lang} />
-        <span className="text-[12.5px] text-slate-500 dark:text-slate-400">{t.live.langHint}</span>
+        <span className="text-xs text-slate-600 dark:text-slate-400">{t.live.langHint}</span>
       </div>
 
       <input
         value={title}
         onChange={(e) => setTitle(e.target.value.slice(0, 120))}
         placeholder={t.live.titlePlaceholder}
-        className="mt-3 h-12 w-full rounded-xl border border-slate-200 bg-white px-4 text-[16px] font-semibold outline-none focus:border-indigo-500 focus:ring-4 focus:ring-indigo-500/15 dark:border-white/10 dark:bg-slate-900"
+        className="mt-3 h-12 w-full rounded-xl border border-slate-200 bg-white px-4 text-base font-semibold outline-none focus:border-indigo-500 focus:ring-4 focus:ring-indigo-500/15 dark:border-white/10 dark:bg-slate-900"
       />
 
       <ol className="mt-4 space-y-3">
         {qs.map((q, i) => (
-          <li key={i} className="rounded-2xl border border-slate-200/80 bg-white/75 p-4 shadow-sm backdrop-blur-md dark:border-white/10 dark:bg-slate-900/55">
+          <li key={i} className="rounded-2xl border border-slate-200/80 bg-white p-4 shadow-sm dark:border-white/10 dark:bg-slate-900/55">
             <div className="flex items-center gap-2">
               <span className="font-bold text-indigo-600 dark:text-indigo-300">{i + 1}.</span>
               <input
                 value={q.question}
                 onChange={(e) => set(i, { question: e.target.value.slice(0, 400) })}
                 placeholder={t.live.questionPlaceholder}
-                className="h-10 min-w-0 flex-1 rounded-lg border border-slate-200 bg-white px-3 text-[15px] outline-none focus:border-indigo-500 dark:border-white/10 dark:bg-slate-900"
+                className="h-10 min-w-0 flex-1 rounded-lg border border-slate-200 bg-white px-3 text-sm outline-none focus:border-indigo-500 dark:border-white/10 dark:bg-slate-900"
               />
               <button
                 type="button"
                 onClick={() => setQs((l) => (l.length > 1 ? l.filter((_, j) => j !== i) : l))}
                 aria-label={t.chat.remove}
-                className="inline-flex h-10 w-10 items-center justify-center rounded-lg text-slate-400 hover:bg-red-50 hover:text-red-600 dark:hover:bg-red-500/10"
+                className="inline-flex h-10 w-10 items-center justify-center rounded-lg text-slate-600 dark:text-slate-400 hover:bg-red-50 hover:text-red-600 dark:hover:bg-red-500/10"
               >
                 <Trash2 className="h-4 w-4" />
               </button>
@@ -137,7 +138,7 @@ function Editor({ onStart, busy }: { onStart: (title: string, qs: DraftQ[], stri
                     value={o}
                     onChange={(e) => set(i, { options: q.options.map((x, k) => (k === j ? e.target.value.slice(0, 200) : x)) })}
                     placeholder={`${t.live.option} ${LETTERS[j]}`}
-                    className="h-9 min-w-0 flex-1 rounded-lg border border-slate-200 bg-white px-2.5 text-[14px] outline-none focus:border-indigo-500 dark:border-white/10 dark:bg-slate-900"
+                    className="h-9 min-w-0 flex-1 rounded-lg border border-slate-200 bg-white px-2.5 text-sm outline-none focus:border-indigo-500 dark:border-white/10 dark:bg-slate-900"
                   />
                   <button
                     type="button"
@@ -145,7 +146,7 @@ function Editor({ onStart, busy }: { onStart: (title: string, qs: DraftQ[], stri
                     title={t.live.markCorrect}
                     aria-pressed={q.answer === j}
                     className={`inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border transition ${
-                      q.answer === j ? "border-emerald-400 bg-emerald-500 text-white" : "border-slate-200 text-slate-300 hover:text-emerald-500 dark:border-white/10"
+                      q.answer === j ? "border-emerald-700 bg-emerald-700 text-white" : "border-slate-200 text-slate-300 hover:text-emerald-500 dark:border-white/10"
                     }`}
                   >
                     <Check className="h-4 w-4" />
@@ -154,15 +155,15 @@ function Editor({ onStart, busy }: { onStart: (title: string, qs: DraftQ[], stri
               ))}
             </div>
             <div className="mt-3 flex flex-wrap items-center gap-1.5">
-              <Timer className="h-4 w-4 text-slate-400" />
-              <span className="mr-1 text-[13px] font-medium text-slate-500">{t.live.timeLabel}:</span>
+              <Timer className="h-4 w-4 text-slate-600 dark:text-slate-400" />
+              <span className="mr-1 text-xs font-medium text-slate-600 dark:text-slate-400">{t.live.timeLabel}:</span>
               {TIME_CHOICES.map((sec) => (
                 <button
                   key={sec}
                   type="button"
                   onClick={() => set(i, { time: sec })}
                   aria-pressed={q.time === sec}
-                  className={`h-8 rounded-lg px-2.5 text-[13px] font-semibold tabular-nums transition ${
+                  className={`h-8 rounded-lg px-2.5 text-xs font-semibold tabular-nums transition ${
                     q.time === sec ? "bg-indigo-600 text-white shadow-sm" : "bg-slate-100 text-slate-600 hover:bg-slate-200 dark:bg-white/5 dark:text-slate-300 dark:hover:bg-white/10"
                   }`}
                 >
@@ -173,7 +174,7 @@ function Editor({ onStart, busy }: { onStart: (title: string, qs: DraftQ[], stri
                 <button
                   type="button"
                   onClick={() => setQs((l) => l.map((x) => ({ ...x, time: q.time })))}
-                  className="ml-1 h-8 rounded-lg px-2 text-[13px] font-medium text-indigo-600 hover:bg-indigo-50 dark:text-indigo-300 dark:hover:bg-indigo-500/10"
+                  className="ml-1 h-8 rounded-lg px-2 text-xs font-medium text-indigo-600 hover:bg-indigo-50 dark:text-indigo-300 dark:hover:bg-indigo-500/10"
                 >
                   {t.live.applyAll}
                 </button>
@@ -189,7 +190,7 @@ function Editor({ onStart, busy }: { onStart: (title: string, qs: DraftQ[], stri
           <span className="flex items-center gap-1.5 font-semibold">
             <ShieldAlert className="h-4 w-4 text-indigo-500" /> {t.live.strict}
           </span>
-          <span className="mt-0.5 block text-[13px] leading-snug text-slate-500 dark:text-slate-400">{t.live.strictHint}</span>
+          <span className="mt-0.5 block text-xs leading-snug text-slate-600 dark:text-slate-400">{t.live.strictHint}</span>
         </span>
       </label>
 
@@ -197,8 +198,8 @@ function Editor({ onStart, busy }: { onStart: (title: string, qs: DraftQ[], stri
         <button type="button" onClick={() => setQs((l) => [...l, emptyQ(l[l.length - 1]?.time ?? DEFAULT_TIME)])} className="inline-flex h-11 items-center gap-2 rounded-xl border border-slate-200 px-4 text-sm font-semibold hover:bg-slate-50 dark:border-white/10 dark:hover:bg-white/5">
           <Plus className="h-4 w-4" /> {t.live.addQuestion}
         </button>
-        <Link href={`/quiz-gen?lang=${lang}`} className="inline-flex h-11 items-center gap-2 rounded-xl border border-violet-200 px-4 text-sm font-semibold text-violet-700 hover:bg-violet-50 dark:border-violet-400/30 dark:text-violet-300 dark:hover:bg-violet-500/10">
-          ✨ {t.live.fromAi}
+        <Link href={`/quiz-gen?lang=${lang}`} className="inline-flex h-11 items-center gap-2 rounded-xl border border-indigo-200 px-4 text-sm font-semibold text-indigo-700 hover:bg-indigo-50 dark:border-indigo-400/30 dark:text-indigo-300 dark:hover:bg-indigo-500/10">
+          {t.live.fromAi}
         </Link>
         <button
           type="button"
@@ -214,7 +215,7 @@ function Editor({ onStart, busy }: { onStart: (title: string, qs: DraftQ[], stri
               lang,
             )
           }
-          className="ml-auto inline-flex h-11 items-center gap-2 rounded-xl bg-gradient-to-r from-indigo-500 to-indigo-700 px-5 text-sm font-semibold text-white shadow-md shadow-indigo-600/30 disabled:opacity-50"
+          className="ml-auto inline-flex h-11 items-center gap-2 rounded-xl bg-indigo-600 px-5 text-sm font-semibold text-white disabled:opacity-50"
         >
           {busy ? <LoaderCircle className="h-4 w-4 animate-spin" /> : <Presentation className="h-4 w-4" />} {t.live.start}
         </button>
@@ -236,7 +237,7 @@ function Board({ v, title }: { v: HostView; title: string }) {
             animate={{ opacity: 1, x: 0 }}
             transition={{ delay: 0.08 * i }}
             className={`flex items-center gap-4 rounded-2xl p-4 text-lg font-semibold shadow-sm ${
-              i === 0 ? "bg-gradient-to-r from-amber-300 to-amber-500 text-white" : "bg-white/80 dark:bg-slate-900/60"
+              i === 0 ? "bg-indigo-600 text-white" : "bg-white/80 dark:bg-slate-900/60"
             }`}
           >
             <span className="w-8 text-center text-2xl">{["🥇", "🥈", "🥉"][i] ?? i + 1}</span>
@@ -253,7 +254,7 @@ function Board({ v, title }: { v: HostView; title: string }) {
           </motion.li>
         ))}
       </AnimatePresence>
-      {!v.leaderboard.length ? <li className="text-slate-500">{title}</li> : null}
+      {!v.leaderboard.length ? <li className="text-slate-600 dark:text-slate-400">{title}</li> : null}
     </ol>
   );
 }
@@ -287,9 +288,12 @@ function Live({ v, onOp, busy, boardFor, onBoard }: { v: HostView; onOp: (op: "n
   if (v.finished) {
     return (
       <motion.div initial={{ opacity: 0, scale: 0.97 }} animate={{ opacity: 1, scale: 1 }} className="mx-auto w-full max-w-3xl">
-        <h1 className="flex items-center gap-3 text-3xl font-bold">
-          <Trophy className="h-8 w-8 text-amber-500" /> {t.live.results}
-        </h1>
+        <div className="relative isolate overflow-hidden rounded-3xl px-6 py-12 text-white sm:px-10">
+          <Facets className="-z-10" />
+          <Crystal lit={FACETS_TOTAL} className="absolute right-3 top-1/2 h-40 w-28 -translate-y-1/2 sm:right-10 sm:h-44" />
+          <h1 className="max-w-[60%] text-4xl font-extrabold">{t.live.results}</h1>
+          <p className="mt-3 max-w-[60%] truncate text-2xl font-bold text-mint-300">{v.leaderboard[0]?.name ?? "\u00a0"}</p>
+        </div>
         {v.leaderboard.length ? (
           <div className="mt-6">
             <Board v={v} title="" />
@@ -300,14 +304,14 @@ function Live({ v, onOp, busy, boardFor, onBoard }: { v: HostView; onOp: (op: "n
             <li key={i} className="flex items-center gap-3 rounded-xl bg-white/70 px-3 py-2 text-sm dark:bg-slate-900/50">
               <span className="font-bold text-indigo-600 dark:text-indigo-300">{i + 1}.</span>
               <span className="min-w-0 flex-1 truncate">{s.question}</span>
-              <span className="shrink-0 tabular-nums text-slate-500">
+              <span className="shrink-0 tabular-nums text-slate-600 dark:text-slate-400">
                 {s.correct === null ? fmt(t.live.answeredN, { n: s.answered }) : fmt(t.live.correctOf, { n: s.correct, total: s.answered })}
               </span>
             </li>
           ))}
         </ul>
         <Leavers v={v} />
-        <button type="button" onClick={() => location.reload()} className="mt-6 inline-flex h-11 items-center gap-2 rounded-xl bg-gradient-to-r from-indigo-500 to-indigo-700 px-5 text-sm font-semibold text-white">
+        <button type="button" onClick={() => location.reload()} className="mt-6 inline-flex h-11 items-center gap-2 rounded-xl bg-indigo-600 px-5 text-sm font-semibold text-white">
           <Plus className="h-4 w-4" /> {t.live.newPoll}
         </button>
       </motion.div>
@@ -316,12 +320,13 @@ function Live({ v, onOp, busy, boardFor, onBoard }: { v: HostView; onOp: (op: "n
 
   if (v.current < 0) {
     return (
-      <div className="mx-auto grid w-full max-w-5xl items-center gap-8 lg:grid-cols-[auto_1fr]">
+      <div className="dark relative isolate mx-auto grid w-full max-w-6xl items-center gap-8 overflow-hidden rounded-3xl p-6 text-white sm:p-10 lg:grid-cols-[auto_1fr_auto]">
+        <Facets className="-z-10" />
         <motion.div initial={{ opacity: 0, scale: 0.9 }} animate={{ opacity: 1, scale: 1 }} className="mx-auto rounded-[28px] bg-white p-5 shadow-2xl ring-1 ring-slate-200">
           <Qr value={joinUrl} size={300} />
         </motion.div>
         <div>
-          <p className="text-[15px] font-semibold uppercase tracking-wider text-slate-500">{t.live.join}</p>
+          <p className="text-sm font-semibold uppercase tracking-wider text-slate-600 dark:text-slate-400">{t.live.join}</p>
           <p className="mt-1 text-xl text-slate-600 dark:text-slate-300">
             {host}/poll · {t.live.code}
           </p>
@@ -339,7 +344,7 @@ function Live({ v, onOp, busy, boardFor, onBoard }: { v: HostView; onOp: (op: "n
             </AnimatePresence>
           </div>
           {v.strict ? (
-            <p className="mt-4 flex items-center gap-1.5 text-sm font-medium text-slate-500">
+            <p className="mt-4 flex items-center gap-1.5 text-sm font-medium text-slate-600 dark:text-slate-400">
               <ShieldAlert className="h-4 w-4 text-indigo-500" /> {t.live.strict}
             </p>
           ) : null}
@@ -347,18 +352,20 @@ function Live({ v, onOp, busy, boardFor, onBoard }: { v: HostView; onOp: (op: "n
             type="button"
             disabled={busy}
             onClick={() => onOp("next")}
-            className="mt-8 inline-flex h-14 items-center gap-2 rounded-2xl bg-gradient-to-r from-indigo-500 to-indigo-700 px-8 text-lg font-bold text-white shadow-lg shadow-indigo-600/30 disabled:opacity-60"
+            className="mt-8 inline-flex h-14 items-center gap-2 rounded-2xl bg-indigo-600 px-8 text-lg font-bold text-white disabled:opacity-60"
           >
             {t.live.go} <ArrowRight className="h-5 w-5" />
           </button>
         </div>
+        {/* каждый вошедший добавляет кристаллу две грани */}
+        <Crystal lit={v.participants.length * 2} turn={v.participants.length} className="mx-auto h-72 w-48 lg:h-[26rem] lg:w-64" />
       </div>
     );
   }
 
   const last = v.current + 1 >= v.total;
   const nextBtn = (
-    <button type="button" disabled={busy} onClick={() => onOp("next")} className="inline-flex h-12 items-center gap-2 rounded-xl bg-gradient-to-r from-indigo-500 to-indigo-700 px-5 font-semibold text-white shadow-md disabled:opacity-60">
+    <button type="button" disabled={busy} onClick={() => onOp("next")} className="inline-flex h-12 items-center gap-2 rounded-xl bg-indigo-600 px-5 font-semibold text-white shadow-md disabled:opacity-60">
       {last ? <Flag className="h-5 w-5" /> : <ArrowRight className="h-5 w-5" />}
       {last ? t.live.finish : t.live.next}
     </button>
@@ -386,12 +393,15 @@ function Live({ v, onOp, busy, boardFor, onBoard }: { v: HostView; onOp: (op: "n
     <div className="mx-auto w-full max-w-5xl">
       <div className="flex items-start justify-between gap-6">
         <div className="min-w-0">
-          <p className="text-sm font-semibold uppercase tracking-wider text-slate-500">{fmt(t.live.questionN, { n: v.current + 1, total: v.total })}</p>
+          <p className="text-sm font-semibold uppercase tracking-wider text-slate-600 dark:text-slate-400">{fmt(t.live.questionN, { n: v.current + 1, total: v.total })}</p>
           <motion.h1 key={v.current} initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} className="mt-2 text-3xl font-bold leading-tight sm:text-4xl">
             {q.question}
           </motion.h1>
         </div>
         <div className="flex shrink-0 items-start gap-4">
+          <div className="relative hidden h-32 w-24 overflow-hidden rounded-2xl bg-navy ring-1 ring-white/10 sm:block">
+            <Crystal lit={facetsFor(v.answered, v.participants.length)} turn={v.answered} className="absolute left-1.5 top-1.5 h-[116px] w-[84px]" />
+          </div>
           {!v.revealed ? <Countdown leftMs={left} totalSec={q.time} size={96} /> : null}
           <div className="hidden flex-col items-center rounded-2xl bg-white p-2 shadow-lg ring-1 ring-slate-200 sm:flex">
             <Qr value={joinUrl} size={96} />
@@ -407,7 +417,7 @@ function Live({ v, onOp, busy, boardFor, onBoard }: { v: HostView; onOp: (op: "n
           const correct = v.revealed && q.answer === i;
           const dim = v.revealed && q.answer !== null && q.answer !== i;
           return (
-            <div key={i} className={`relative overflow-hidden rounded-2xl border-2 transition ${correct ? "border-emerald-400 shadow-lg shadow-emerald-500/20" : "border-transparent"} ${dim ? "opacity-45" : ""}`}>
+            <div key={i} className={`relative overflow-hidden rounded-2xl border-2 transition ${correct ? "border-emerald-400" : "border-transparent"} ${dim ? "opacity-45" : ""}`}>
               <div className="absolute inset-0 bg-slate-100 dark:bg-white/5" />
               <motion.div className={`absolute inset-y-0 left-0 ${st.bar} opacity-90`} initial={{ width: 0 }} animate={{ width: `${(n / max) * 100}%` }} transition={{ type: "spring", stiffness: 90, damping: 18 }} />
               <div className="relative flex items-center gap-4 px-4 py-4">
@@ -429,12 +439,12 @@ function Live({ v, onOp, busy, boardFor, onBoard }: { v: HostView; onOp: (op: "n
           {fmt(t.live.answered, { n: v.answered, total: v.participants.length })}
         </span>
         {!v.revealed && q.answer !== null ? (
-          <button type="button" disabled={busy} onClick={() => onOp("reveal")} className="inline-flex h-12 items-center gap-2 rounded-xl bg-emerald-500 px-5 font-semibold text-white shadow-md disabled:opacity-60">
+          <button type="button" disabled={busy} onClick={() => onOp("reveal")} className="inline-flex h-12 items-center gap-2 rounded-xl bg-emerald-700 px-5 font-semibold text-white shadow-md disabled:opacity-60">
             <Eye className="h-5 w-5" /> {t.live.reveal}
           </button>
         ) : null}
         {v.revealed && v.graded ? (
-          <button type="button" disabled={busy} onClick={onBoard} className="inline-flex h-12 items-center gap-2 rounded-xl bg-amber-500 px-5 font-semibold text-white shadow-md disabled:opacity-60">
+          <button type="button" disabled={busy} onClick={onBoard} className="inline-flex h-12 items-center gap-2 rounded-xl bg-indigo-600 px-5 font-semibold text-white shadow-md disabled:opacity-60">
             <Trophy className="h-5 w-5" /> {t.live.showBoard}
           </button>
         ) : (
@@ -509,12 +519,7 @@ export function LiveHost() {
   }, [open, busy, everyone, op]);
 
   return (
-    <div className="relative isolate flex min-h-dvh flex-col overflow-hidden bg-white text-slate-900 dark:bg-[#060b18] dark:text-slate-100">
-      <div aria-hidden className="pointer-events-none absolute inset-0 -z-10 overflow-hidden">
-        <div className="absolute -left-[10%] -top-[15%] h-[520px] w-[520px] animate-aurora rounded-full bg-rose-300/20 blur-[110px] dark:bg-rose-500/10" />
-        <div className="absolute -right-[10%] bottom-[-10%] h-[480px] w-[480px] animate-aurora-slow rounded-full bg-emerald-300/20 blur-[110px] dark:bg-emerald-500/10" />
-        <div className="bg-grid absolute inset-0" />
-      </div>
+    <div className="relative isolate flex min-h-dvh flex-col overflow-hidden stone bg-white text-slate-900 dark:bg-[#060b18] dark:text-slate-100">
       <header className="flex h-16 shrink-0 items-center gap-3 border-b border-slate-200/70 bg-white/60 px-3 backdrop-blur-xl dark:border-white/10 dark:bg-slate-950/50 sm:px-6">
         <Link href="/chat" className="inline-flex h-10 items-center gap-1.5 rounded-lg px-2 text-sm font-medium text-slate-600 hover:bg-slate-100 dark:text-slate-300 dark:hover:bg-white/5">
           <ArrowLeft className="h-4 w-4" /> <span className="hidden sm:inline">{t.gpa.back}</span>

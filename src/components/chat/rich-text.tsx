@@ -27,7 +27,7 @@ function inline(text: string, keyPrefix: string): React.ReactNode[] {
         <span key={key} className="whitespace-nowrap">
           {word}
           {nums.map((n, j) => (
-            <sup key={j} className="mx-0.5 inline-flex h-4 min-w-4 items-center justify-center rounded bg-indigo-100 px-1 align-[2px] font-mono text-[10px] font-semibold text-indigo-700 dark:bg-indigo-500/20 dark:text-indigo-200">
+            <sup key={j} className="mx-0.5 inline-flex h-4 min-w-4 items-center justify-center rounded bg-indigo-100 px-1 align-[2px] font-mono text-xs font-semibold text-indigo-700 dark:bg-indigo-500/20 dark:text-indigo-200">
               {n}
             </sup>
           ))}
@@ -39,7 +39,7 @@ function inline(text: string, keyPrefix: string): React.ReactNode[] {
     }
     if (before) out.push(before);
     if (tok.startsWith("**")) out.push(<strong key={key} className="font-semibold text-slate-900 dark:text-white">{tok.slice(2, -2)}</strong>);
-    else if (tok.startsWith("_")) out.push(<em key={key} className="text-slate-500 dark:text-slate-400">{tok.slice(1, -1)}</em>);
+    else if (tok.startsWith("_")) out.push(<em key={key} className="text-slate-600 dark:text-slate-400">{tok.slice(1, -1)}</em>);
     else {
       const url = tok.replace(/[.,;:]+$/, "");
       out.push(
@@ -116,5 +116,5 @@ export function RichText({ text }: { text: string }) {
   }
   flushPara();
   flushList();
-  return <div className="space-y-3 text-[15px] text-slate-700 dark:text-slate-200">{blocks}</div>;
+  return <div className="space-y-3 text-sm text-slate-700 dark:text-slate-200">{blocks}</div>;
 }

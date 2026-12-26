@@ -1,8 +1,14 @@
 import type { Metadata, Viewport } from "next";
+import { Geologica, Golos_Text } from "next/font/google";
 import { cookies } from "next/headers";
 import "./globals.css";
 import { Providers } from "@/components/providers";
 import { DEFAULT_LOCALE, isLocale, LOCALE_COOKIE } from "@/lib/i18n/locales";
+
+// cyrillic-ext — казахские буквы ә ғ қ ң ө ұ ү һ
+const golos = Golos_Text({ subsets: ["cyrillic", "cyrillic-ext", "latin"], variable: "--font-golos", display: "swap" });
+// Заголовки: Geologica с осью SHRP — у букв появляются острые сколы, как у граней кристалла
+const geologica = Geologica({ subsets: ["cyrillic", "cyrillic-ext", "latin"], axes: ["SHRP"], variable: "--font-geologica", display: "swap" });
 
 export const metadata: Metadata = {
   title: "AI Campus Assistant — СКУ им. М. Козыбаева",
@@ -29,7 +35,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
   const cookieLocale = store.get(LOCALE_COOKIE)?.value;
   const locale = isLocale(cookieLocale) ? cookieLocale : DEFAULT_LOCALE;
   return (
-    <html lang={locale} suppressHydrationWarning>
+    <html lang={locale} className={`${golos.variable} ${geologica.variable}`} suppressHydrationWarning>
       <body>
         <Providers initialLocale={locale}>{children}</Providers>
       </body>

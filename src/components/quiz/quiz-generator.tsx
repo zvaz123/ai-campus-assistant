@@ -113,11 +113,6 @@ export function QuizGenerator() {
 
   return (
     <div className="relative isolate min-h-dvh overflow-hidden bg-white text-slate-900 print:bg-white print:text-black dark:bg-[#060b18] dark:text-slate-100">
-      <div aria-hidden className="pointer-events-none absolute inset-0 -z-10 overflow-hidden print:hidden">
-        <div className="absolute -left-[10%] -top-[15%] h-[520px] w-[520px] animate-aurora rounded-full bg-violet-400/20 blur-[110px] dark:bg-violet-600/20" />
-        <div className="absolute -right-[10%] top-[30%] h-[420px] w-[420px] animate-aurora-slow rounded-full bg-mint-300/25 blur-[110px] dark:bg-mint-400/10" />
-        <div className="bg-grid absolute inset-0" />
-      </div>
 
       <header className="sticky top-0 z-10 flex h-16 items-center gap-3 border-b border-slate-200/70 bg-white/60 px-3 backdrop-blur-xl print:hidden dark:border-white/10 dark:bg-slate-950/50 sm:px-6">
         <Link href="/chat" className="inline-flex h-10 items-center gap-1.5 rounded-lg px-2 text-sm font-medium text-slate-600 hover:bg-slate-100 dark:text-slate-300 dark:hover:bg-white/5">
@@ -131,16 +126,16 @@ export function QuizGenerator() {
 
       <main className="mx-auto w-full max-w-3xl px-4 py-8 sm:px-6">
         <div className="flex items-center gap-4 print:hidden">
-          <span className="inline-flex h-14 w-14 shrink-0 items-center justify-center rounded-2xl bg-gradient-to-br from-fuchsia-500 to-violet-600 text-white shadow-lg shadow-violet-600/30">
+          <span className="gem inline-flex h-16 w-16 shrink-0 items-center justify-center text-white">
             <Wand2 className="h-7 w-7" />
           </span>
           <div>
-            <h1 className="text-2xl font-bold tracking-tight sm:text-3xl">{t.quiz.title}</h1>
-            <p className="mt-1 text-[14px] leading-snug text-slate-600 dark:text-slate-400">{t.quiz.intro}</p>
+            <h1 className="text-3xl font-bold sm:text-4xl">{t.quiz.title}</h1>
+            <p className="mt-1 text-sm leading-snug text-slate-600 dark:text-slate-400">{t.quiz.intro}</p>
           </div>
         </div>
 
-        <section className="mt-7 space-y-4 rounded-2xl border border-slate-200/80 bg-white/75 p-5 shadow-sm backdrop-blur-md print:hidden dark:border-white/10 dark:bg-slate-900/55">
+        <section className="mt-7 space-y-4 rounded-2xl border border-slate-200/80 bg-white p-5 shadow-sm print:hidden dark:border-white/10 dark:bg-slate-900/55">
           <input
             ref={picker}
             type="file"
@@ -154,10 +149,10 @@ export function QuizGenerator() {
                 // eslint-disable-next-line @next/next/no-img-element
                 <img src={file.meta.thumb} alt="" className="h-12 w-12 rounded-lg object-cover" />
               ) : (
-                <span className="inline-flex h-12 w-12 items-center justify-center rounded-lg bg-red-500 text-[11px] font-bold text-white">PDF</span>
+                <span className="inline-flex h-12 w-12 items-center justify-center rounded-lg bg-red-500 text-xs font-bold text-white">PDF</span>
               )}
               <span className="min-w-0 flex-1 truncate text-sm font-medium">{file.meta.name}</span>
-              <button type="button" onClick={() => setFile(null)} aria-label={t.chat.attachRemove} className="inline-flex h-9 w-9 items-center justify-center rounded-lg text-slate-400 hover:bg-slate-200 dark:hover:bg-white/10">
+              <button type="button" onClick={() => setFile(null)} aria-label={t.chat.attachRemove} className="inline-flex h-9 w-9 items-center justify-center rounded-lg text-slate-600 dark:text-slate-400 hover:bg-slate-200 dark:hover:bg-white/10">
                 <X className="h-4 w-4" />
               </button>
             </div>
@@ -166,11 +161,11 @@ export function QuizGenerator() {
               type="button"
               onClick={() => picker.current?.click()}
               disabled={preparing}
-              className="flex w-full flex-col items-center gap-2 rounded-xl border-2 border-dashed border-slate-300 px-4 py-6 text-slate-500 transition hover:border-violet-400 hover:bg-violet-50/50 hover:text-violet-700 dark:border-white/15 dark:hover:bg-violet-500/10 dark:hover:text-violet-300"
+              className="flex w-full flex-col items-center gap-2 rounded-xl border-2 border-dashed border-slate-300 px-4 py-6 text-slate-600 dark:text-slate-400 transition hover:border-indigo-400 hover:bg-indigo-50/50 hover:text-indigo-700 dark:border-white/15 dark:hover:bg-indigo-500/10 dark:hover:text-indigo-300"
             >
               {preparing ? <LoaderCircle className="h-7 w-7 animate-spin" /> : <FileUp className="h-7 w-7" />}
-              <span className="text-[14px] font-semibold">{t.quiz.upload}</span>
-              <span className="text-[12.5px]">{t.quiz.uploadHint}</span>
+              <span className="text-sm font-semibold">{t.quiz.upload}</span>
+              <span className="text-xs">{t.quiz.uploadHint}</span>
             </button>
           )}
 
@@ -179,18 +174,18 @@ export function QuizGenerator() {
             onChange={(e) => setText(e.target.value.slice(0, 20000))}
             rows={4}
             placeholder={t.quiz.textPlaceholder}
-            className="w-full resize-y rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-[14.5px] outline-none focus:border-violet-500 focus:ring-4 focus:ring-violet-500/15 dark:border-white/10 dark:bg-slate-900"
+            className="w-full resize-y rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-sm outline-none focus:border-indigo-500 focus:ring-4 focus:ring-indigo-500/15 dark:border-white/10 dark:bg-slate-900"
           />
           <input
             value={topic}
             onChange={(e) => setTopic(e.target.value.slice(0, 200))}
             placeholder={t.quiz.topicPlaceholder}
-            className="h-11 w-full rounded-xl border border-slate-200 bg-white px-3 text-[14.5px] outline-none focus:border-violet-500 focus:ring-4 focus:ring-violet-500/15 dark:border-white/10 dark:bg-slate-900"
+            className="h-11 w-full rounded-xl border border-slate-200 bg-white px-3 text-sm outline-none focus:border-indigo-500 focus:ring-4 focus:ring-indigo-500/15 dark:border-white/10 dark:bg-slate-900"
           />
 
           <div className="flex flex-wrap items-center gap-x-6 gap-y-3">
             <div className="flex items-center gap-2">
-              <span className="text-[12px] font-semibold uppercase tracking-wider text-slate-500">{t.quiz.count}</span>
+              <span className="text-xs font-semibold uppercase tracking-wider text-slate-600 dark:text-slate-400">{t.quiz.count}</span>
               <div className="flex gap-1 rounded-xl bg-slate-100 p-1 dark:bg-white/5">
                 {([5, 10, 15] as const).map((n) => (
                   <button key={n} type="button" onClick={() => setCount(n)} className={seg(count === n)}>
@@ -200,7 +195,7 @@ export function QuizGenerator() {
               </div>
             </div>
             <div className="flex items-center gap-2">
-              <span className="text-[12px] font-semibold uppercase tracking-wider text-slate-500">{t.quiz.level}</span>
+              <span className="text-xs font-semibold uppercase tracking-wider text-slate-600 dark:text-slate-400">{t.quiz.level}</span>
               <div className="flex gap-1 rounded-xl bg-slate-100 p-1 dark:bg-white/5">
                 {(["easy", "medium", "hard"] as const).map((d) => (
                   <button key={d} type="button" onClick={() => setDifficulty(d)} className={seg(difficulty === d)}>
@@ -218,7 +213,7 @@ export function QuizGenerator() {
             type="button"
             onClick={run}
             disabled={busy || preparing}
-            className="inline-flex h-12 w-full items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-fuchsia-500 via-violet-600 to-indigo-600 text-[15px] font-semibold text-white shadow-lg shadow-violet-600/30 transition hover:shadow-xl disabled:opacity-60"
+            className="inline-flex h-12 w-full items-center justify-center gap-2 rounded-xl bg-indigo-600 text-sm font-semibold text-white transition disabled:opacity-60"
           >
             {busy ? <LoaderCircle className="h-5 w-5 animate-spin" /> : <Sparkles className="h-5 w-5" />}
             {busy ? t.quiz.generating : fmt(t.quiz.generate, { n: count })}
@@ -241,7 +236,7 @@ export function QuizGenerator() {
                       }
                       location.href = "/live";
                     }}
-                    className="inline-flex h-9 items-center gap-1.5 rounded-lg bg-gradient-to-r from-rose-500 via-amber-500 to-emerald-500 px-3 text-sm font-semibold text-white shadow"
+                    className="inline-flex h-9 items-center gap-1.5 rounded-lg bg-indigo-600 px-3 text-sm font-semibold text-white shadow"
                   >
                     <Presentation className="h-4 w-4" /> {t.live.launch}
                   </button>
@@ -266,10 +261,10 @@ export function QuizGenerator() {
                     initial={{ opacity: 0, y: 8 }}
                     animate={{ opacity: 1, y: 0 }}
                     transition={{ delay: 0.04 * i }}
-                    className="break-inside-avoid rounded-2xl border border-slate-200/80 bg-white/80 p-4 shadow-sm backdrop-blur-md print:border-slate-300 print:shadow-none dark:border-white/10 dark:bg-slate-900/60"
+                    className="break-inside-avoid rounded-2xl border border-slate-200/80 bg-white p-4 shadow-sm print:border-slate-300 print:shadow-none dark:border-white/10 dark:bg-slate-900/60"
                   >
-                    <p className="text-[15px] font-semibold leading-snug">
-                      <span className="mr-1.5 text-violet-600 dark:text-violet-300">{i + 1}.</span>
+                    <p className="text-sm font-semibold leading-snug">
+                      <span className="mr-1.5 text-indigo-600 dark:text-indigo-300">{i + 1}.</span>
                       {q.question}
                     </p>
                     <ul className="mt-3 grid gap-1.5 sm:grid-cols-2">
@@ -278,17 +273,17 @@ export function QuizGenerator() {
                         return (
                           <li
                             key={j}
-                            className={`flex items-start gap-2 rounded-lg border px-2.5 py-2 text-[14px] ${
+                            className={`flex items-start gap-2 rounded-lg border px-2.5 py-2 text-sm ${
                               right ? "border-emerald-300 bg-emerald-50 font-medium text-emerald-800 dark:border-emerald-400/30 dark:bg-emerald-500/10 dark:text-emerald-200" : "border-slate-200 dark:border-white/10"
                             }`}
                           >
-                            <span className="font-mono text-[12.5px] font-bold">{LETTERS[j]}</span>
+                            <span className="font-mono text-xs font-bold">{LETTERS[j]}</span>
                             <span className="min-w-0">{o}</span>
                           </li>
                         );
                       })}
                     </ul>
-                    {showAnswers && q.explanation ? <p className="mt-2 text-[12.5px] text-slate-500 dark:text-slate-400">💡 {q.explanation}</p> : null}
+                    {showAnswers && q.explanation ? <p className="mt-2 text-xs text-slate-600 dark:text-slate-400">{q.explanation}</p> : null}
                   </motion.li>
                 ))}
               </ol>

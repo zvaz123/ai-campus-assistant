@@ -1,7 +1,7 @@
 "use client";
 
 import { motion } from "framer-motion";
-import { ArrowLeft, BarChart3, CircleCheck, Flame, LoaderCircle, TrendingDown, TrendingUp } from "lucide-react";
+import { ArrowLeft, BarChart3, CircleCheck, LoaderCircle, TrendingDown, TrendingUp } from "lucide-react";
 import Link from "next/link";
 import { useEffect, useMemo, useState } from "react";
 import { Brand } from "@/components/brand";
@@ -15,7 +15,7 @@ import type { HeatCell } from "@/lib/university/types";
 function heat(rate: number): string {
   const t = Math.max(0, Math.min(1, (rate - 55) / 40));
   const hue = Math.round(t * 130); // 0 = красный, 130 = зелёный
-  return `hsl(${hue} 72% ${48 + (1 - Math.abs(t - 0.5) * 2) * 4}%)`;
+  return `hsl(${hue} 72% ${58 + (1 - Math.abs(t - 0.5) * 2) * 4}%)`;
 }
 
 const initials = (n: string) =>
@@ -51,12 +51,7 @@ export function TeacherAnalyticsScreen() {
   const dayName = (d: number) => t.analytics.days[d - 1];
 
   return (
-    <div className="relative isolate min-h-dvh overflow-hidden bg-white text-slate-900 dark:bg-[#060b18] dark:text-slate-100">
-      <div aria-hidden className="pointer-events-none absolute inset-0 -z-10 overflow-hidden">
-        <div className="absolute -left-[10%] -top-[15%] h-[520px] w-[520px] animate-aurora rounded-full bg-rose-300/20 blur-[110px] dark:bg-rose-500/10" />
-        <div className="absolute -right-[10%] top-[30%] h-[420px] w-[420px] animate-aurora-slow rounded-full bg-indigo-400/25 blur-[110px] dark:bg-indigo-600/20" />
-        <div className="bg-grid absolute inset-0" />
-      </div>
+    <div className="relative isolate min-h-dvh overflow-hidden stone bg-white text-slate-900 dark:bg-[#060b18] dark:text-slate-100">
 
       <header className="sticky top-0 z-10 flex h-16 items-center gap-3 border-b border-slate-200/70 bg-white/60 px-3 backdrop-blur-xl dark:border-white/10 dark:bg-slate-950/50 sm:px-6">
         <Link href="/chat" className="inline-flex h-10 items-center gap-1.5 rounded-lg px-2 text-sm font-medium text-slate-600 hover:bg-slate-100 dark:text-slate-300 dark:hover:bg-white/5">
@@ -70,26 +65,26 @@ export function TeacherAnalyticsScreen() {
 
       <main className="mx-auto w-full max-w-4xl px-4 py-8 sm:px-6">
         <div className="flex items-center gap-4">
-          <span className="inline-flex h-14 w-14 shrink-0 items-center justify-center rounded-2xl bg-gradient-to-br from-rose-500 to-orange-500 text-white shadow-lg shadow-rose-500/30">
+          <span className="gem inline-flex h-16 w-16 shrink-0 items-center justify-center text-white">
             <BarChart3 className="h-7 w-7" />
           </span>
           <div>
-            <h1 className="text-2xl font-bold tracking-tight sm:text-3xl">{t.analytics.title}</h1>
-            <p className="mt-1 text-[14px] leading-snug text-slate-600 dark:text-slate-400">{t.analytics.intro}</p>
+            <h1 className="text-3xl font-bold sm:text-4xl">{t.analytics.title}</h1>
+            <p className="mt-1 text-sm leading-snug text-slate-600 dark:text-slate-400">{t.analytics.intro}</p>
           </div>
         </div>
 
         {error ? (
-          <p className="mt-10 text-slate-500">{t.analytics.error}</p>
+          <p className="mt-10 text-slate-600 dark:text-slate-400">{t.analytics.error}</p>
         ) : !data ? (
           <LoaderCircle className="mx-auto mt-16 h-8 w-8 animate-spin text-indigo-500" />
         ) : (
           <>
             {/* Тепловая карта */}
-            <section className="mt-7 rounded-2xl border border-slate-200/80 bg-white/75 p-5 shadow-sm backdrop-blur-md dark:border-white/10 dark:bg-slate-900/55">
+            <section className="mt-7 rounded-2xl border border-slate-200/80 bg-white p-5 shadow-sm dark:border-white/10 dark:bg-slate-900/55">
               <div className="flex flex-wrap items-center justify-between gap-3">
                 <h2 className="flex items-center gap-2 text-lg font-bold">
-                  <Flame className="h-5 w-5 text-rose-500" /> {t.analytics.heatmap}
+                  {t.analytics.heatmap}
                 </h2>
                 {data.groups.length > 1 ? (
                   <div className="flex gap-1 rounded-xl bg-slate-100 p-1 dark:bg-white/5">
@@ -109,7 +104,7 @@ export function TeacherAnalyticsScreen() {
 
               {g ? (
                 <>
-                  <div className="mt-4 flex flex-wrap gap-2 text-[13px]">
+                  <div className="mt-4 flex flex-wrap gap-2 text-xs">
                     <span className="rounded-lg bg-slate-100 px-2.5 py-1 font-medium dark:bg-white/5">{fmt(t.analytics.average, { n: g.average })}</span>
                     {g.worst ? (
                       <span className="inline-flex items-center gap-1 rounded-lg bg-red-50 px-2.5 py-1 font-medium text-red-700 dark:bg-red-500/10 dark:text-red-300">
@@ -131,7 +126,7 @@ export function TeacherAnalyticsScreen() {
                         <tr>
                           <th className="w-24" />
                           {days.map((d) => (
-                            <th key={d} className="text-center text-[12.5px] font-semibold text-slate-500">
+                            <th key={d} className="text-center text-xs font-semibold text-slate-600 dark:text-slate-400">
                               {dayName(d)}
                             </th>
                           ))}
@@ -140,7 +135,7 @@ export function TeacherAnalyticsScreen() {
                       <tbody>
                         {[1, 2, 3, 4, 5].map((p) => (
                           <tr key={p}>
-                            <td className="pr-2 text-right text-[12px] leading-tight text-slate-500">
+                            <td className="pr-2 text-right text-xs leading-tight text-slate-600 dark:text-slate-400">
                               <div className="font-semibold text-slate-700 dark:text-slate-300">{fmt(t.cards.period, { n: p })}</div>
                               <div className="font-mono tabular-nums">{BELLS[p][0]}</div>
                             </td>
@@ -154,11 +149,11 @@ export function TeacherAnalyticsScreen() {
                                       animate={{ opacity: 1, scale: 1 }}
                                       transition={{ delay: 0.02 * (p * 6 + i) }}
                                       title={`${c.courseName} · ${c.rate}% · ${fmt(t.analytics.lessons, { n: c.lessons })}`}
-                                      className="flex h-14 flex-col items-center justify-center rounded-xl text-white shadow-sm"
+                                      className="flex h-14 flex-col items-center justify-center rounded-xl text-slate-950"
                                       style={{ background: heat(c.rate) }}
                                     >
-                                      <span className="text-[15px] font-bold tabular-nums drop-shadow-sm">{Math.round(c.rate)}%</span>
-                                      <span className="max-w-full truncate px-1 text-[10px] font-medium opacity-90">{c.courseName}</span>
+                                      <span className="text-sm font-bold tabular-nums">{Math.round(c.rate)}%</span>
+                                      <span className="max-w-full truncate px-1 text-xs font-medium">{c.courseName}</span>
                                     </motion.div>
                                   ) : (
                                     <div className="h-14 rounded-xl bg-slate-100/70 dark:bg-white/[0.03]" />
@@ -171,21 +166,21 @@ export function TeacherAnalyticsScreen() {
                       </tbody>
                     </table>
                   </div>
-                  <div className="mt-3 flex items-center gap-2 text-[11.5px] text-slate-500">
+                  <div className="mt-3 flex items-center gap-2 text-xs text-slate-600 dark:text-slate-400">
                     <span>55%</span>
                     <span className="h-2 w-40 rounded-full" style={{ background: `linear-gradient(90deg, ${heat(55)}, ${heat(75)}, ${heat(95)})` }} />
                     <span>95%+</span>
                   </div>
                 </>
               ) : (
-                <p className="mt-4 text-sm text-slate-500">{t.analytics.noData}</p>
+                <p className="mt-4 text-sm text-slate-600 dark:text-slate-400">{t.analytics.noData}</p>
               )}
             </section>
 
             {/* Кто, вероятно, не сдаст */}
-            <section className="mt-6 rounded-2xl border border-slate-200/80 bg-white/75 p-5 shadow-sm backdrop-blur-md dark:border-white/10 dark:bg-slate-900/55">
+            <section className="mt-6 rounded-2xl border border-slate-200/80 bg-white p-5 shadow-sm dark:border-white/10 dark:bg-slate-900/55">
               <h2 className="text-lg font-bold">{t.analytics.atRisk}</h2>
-              <p className="mt-1 text-[13px] text-slate-500">{t.analytics.atRiskHint}</p>
+              <p className="mt-1 text-xs text-slate-600 dark:text-slate-400">{t.analytics.atRiskHint}</p>
               {data.students.length ? (
                 <ul className="mt-4 space-y-2.5">
                   {data.students.map((s, i) => (
@@ -200,7 +195,7 @@ export function TeacherAnalyticsScreen() {
                     >
                       <span
                         className={`inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-full text-sm font-bold text-white ${
-                          s.risk === "high" ? "bg-gradient-to-br from-red-500 to-rose-600" : "bg-gradient-to-br from-amber-400 to-orange-500"
+                          s.risk === "high" ? "bg-red-600" : "bg-amber-700"
                         }`}
                       >
                         {initials(s.studentName)}
@@ -208,21 +203,21 @@ export function TeacherAnalyticsScreen() {
                       <div className="min-w-0 flex-1">
                         <div className="flex flex-wrap items-baseline gap-x-2">
                           <span className="font-semibold">{s.studentName}</span>
-                          <span className="text-[12.5px] text-slate-500">
+                          <span className="text-xs text-slate-600 dark:text-slate-400">
                             {s.groupCode} · {s.courseName}
                           </span>
                         </div>
                         <div className="mt-1 flex flex-wrap gap-1.5">
                           {s.reasons.map((r) => (
-                            <span key={r} className="rounded-md bg-white/80 px-1.5 py-0.5 text-[11.5px] font-medium text-slate-700 ring-1 ring-slate-200 dark:bg-white/5 dark:text-slate-300 dark:ring-white/10">
+                            <span key={r} className="rounded-md bg-white/80 px-1.5 py-0.5 text-xs font-medium text-slate-700 ring-1 ring-slate-200 dark:bg-white/5 dark:text-slate-300 dark:ring-white/10">
                               {fmt(t.analytics.reasons[r], { n: s.semesterUnexcused, limit: data.limit })}
                             </span>
                           ))}
                         </div>
                       </div>
                       <div className="text-right">
-                        <div className="text-[11px] uppercase tracking-wider text-slate-500">{t.analytics.forecast}</div>
-                        <div className={`text-lg font-bold tabular-nums ${s.risk === "high" ? "text-red-600 dark:text-red-400" : "text-amber-600 dark:text-amber-300"}`}>
+                        <div className="text-xs uppercase tracking-wider text-slate-600 dark:text-slate-400">{t.analytics.forecast}</div>
+                        <div className={`text-lg font-bold tabular-nums ${s.risk === "high" ? "text-red-600 dark:text-red-400" : "text-amber-700 dark:text-amber-300"}`}>
                           {s.final} · {s.letter}
                         </div>
                       </div>

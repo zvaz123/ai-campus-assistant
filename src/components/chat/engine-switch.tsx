@@ -30,10 +30,10 @@ export function EngineSwitchCompact({ value, onChange, llmReady }: Props) {
             aria-checked={active}
             title={o.title}
             onClick={() => onChange(o.id)}
-            className={`relative inline-flex h-8 items-center gap-1.5 rounded-md px-2.5 text-[13px] font-medium transition ${
+            className={`relative inline-flex h-8 items-center gap-1.5 rounded-md px-2.5 text-xs font-medium transition ${
               active
                 ? "bg-white text-slate-900 shadow-sm dark:bg-indigo-600 dark:text-white"
-                : "text-slate-500 hover:text-slate-800 dark:text-slate-400 dark:hover:text-slate-200"
+                : "text-slate-600 hover:text-slate-800 dark:text-slate-400 dark:hover:text-slate-200"
             }`}
           >
             <Icon className={`h-4 w-4 ${active ? "text-indigo-600 dark:text-white" : ""}`} aria-hidden />
@@ -73,16 +73,16 @@ export function EngineSelector({ value, onChange, llmReady }: Props) {
           >
             <span
               className={`mt-0.5 inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-lg ${
-                active ? "bg-indigo-600 text-white" : "bg-slate-100 text-slate-500 dark:bg-white/5 dark:text-slate-400"
+                active ? "bg-indigo-600 text-white" : "bg-slate-100 text-slate-600 dark:bg-white/5 dark:text-slate-400"
               }`}
             >
               <Icon className="h-[18px] w-[18px]" aria-hidden />
             </span>
             <span className="min-w-0">
               <span className="block text-sm font-semibold text-slate-900 dark:text-slate-100">{o.title}</span>
-              <span className="mt-0.5 block text-[12.5px] leading-snug text-slate-500 dark:text-slate-400">{o.desc}</span>
+              <span className="mt-0.5 block text-xs leading-snug text-slate-600 dark:text-slate-400">{o.desc}</span>
               {o.id === "llm" && !llmReady ? (
-                <span className="mt-1.5 inline-flex items-center gap-1.5 text-[11.5px] font-medium text-amber-700 dark:text-amber-400">
+                <span className="mt-1.5 inline-flex items-center gap-1.5 text-xs font-medium text-amber-700 dark:text-amber-400">
                   <span aria-hidden className="h-1.5 w-1.5 rounded-full bg-amber-500" />
                   {t.chat.llmOffline}
                 </span>

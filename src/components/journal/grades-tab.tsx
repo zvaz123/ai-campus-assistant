@@ -52,7 +52,7 @@ export function GradesTab() {
   }, [unit]);
 
   if (error) return <p className="mt-6 rounded-xl bg-red-50 px-4 py-3 text-sm text-red-700 dark:bg-red-500/10 dark:text-red-300">{error}</p>;
-  if (units && !units.length) return <p className="mt-6 text-sm text-slate-500">{j.noUnits}</p>;
+  if (units && !units.length) return <p className="mt-6 text-sm text-slate-600 dark:text-slate-400">{j.noUnits}</p>;
 
   return (
     <section className="mt-4">
@@ -65,7 +65,7 @@ export function GradesTab() {
               type="button"
               onClick={() => setUnit(u)}
               aria-pressed={on}
-              className={`h-9 rounded-full border px-3.5 text-[13px] font-semibold transition ${on ? "border-emerald-600 bg-emerald-600 text-white" : "border-slate-200 hover:bg-slate-50 dark:border-white/10 dark:hover:bg-white/5"}`}
+              className={`h-9 rounded-full border px-3.5 text-xs font-semibold transition ${on ? "border-indigo-600 bg-indigo-600 text-white" : "border-slate-200 hover:bg-slate-50 dark:border-white/10 dark:hover:bg-white/5"}`}
             >
               {u.group} · {u.course}
             </button>
@@ -73,7 +73,7 @@ export function GradesTab() {
         })}
       </div>
       {!rows ? (
-        <LoaderCircle className="mx-auto mt-10 h-7 w-7 animate-spin text-slate-400" aria-label={j.loading} />
+        <LoaderCircle className="mx-auto mt-10 h-7 w-7 animate-spin text-slate-600 dark:text-slate-400" aria-label={j.loading} />
       ) : (
         <ul className="mt-4 space-y-2">
           {rows.map((r) => (
@@ -81,7 +81,7 @@ export function GradesTab() {
           ))}
         </ul>
       )}
-      <p className="mt-3 text-[12px] text-slate-500">{j.hint}</p>
+      <p className="mt-3 text-xs text-slate-600 dark:text-slate-400">{j.hint}</p>
     </section>
   );
 }
@@ -130,9 +130,9 @@ function Row({ row, unit }: { row: GradebookRow; unit: Unit }) {
   return (
     <li className={`${card} p-3`}>
       <form onSubmit={save} className="flex flex-wrap items-end gap-x-3 gap-y-2">
-        <p className="min-w-[11rem] flex-1 self-center text-[15px] font-semibold">{row.name}</p>
+        <p className="min-w-[11rem] flex-1 self-center text-sm font-semibold">{row.name}</p>
         {(["rk1", "rk2", "exam"] as const).map((k) => (
-          <label key={k} className="text-[11px] font-semibold uppercase tracking-wide text-slate-500">
+          <label key={k} className="text-xs font-semibold uppercase tracking-wide text-slate-600 dark:text-slate-400">
             {j[k]}
             <input
               inputMode="decimal"
@@ -147,7 +147,7 @@ function Row({ row, unit }: { row: GradebookRow; unit: Unit }) {
             />
           </label>
         ))}
-        <p className="w-16 text-center text-[11px] font-semibold uppercase tracking-wide text-slate-500">
+        <p className="w-16 text-center text-xs font-semibold uppercase tracking-wide text-slate-600 dark:text-slate-400">
           {j.total}
           <span className="mt-1 flex h-9 items-center justify-center text-sm font-bold normal-case tabular-nums text-slate-900 dark:text-white">
             {total === null ? "—" : `${total} ${letterFor(total).letter}`}
@@ -156,7 +156,7 @@ function Row({ row, unit }: { row: GradebookRow; unit: Unit }) {
         <button
           type="submit"
           disabled={busy || !dirty}
-          className="inline-flex h-9 w-28 items-center justify-center gap-1.5 rounded-lg bg-emerald-600 text-[13px] font-semibold text-white transition hover:bg-emerald-700 disabled:bg-slate-100 disabled:text-slate-400 dark:disabled:bg-white/5"
+          className="inline-flex h-9 w-28 items-center justify-center gap-1.5 rounded-lg bg-indigo-600 text-xs font-semibold text-white transition hover:bg-indigo-700 disabled:bg-slate-100 disabled:text-slate-400 dark:disabled:bg-white/5"
         >
           {busy ? <LoaderCircle className="h-4 w-4 animate-spin" /> : done && !dirty ? <><Check className="h-4 w-4" /> {j.saved}</> : j.save}
         </button>
@@ -166,14 +166,14 @@ function Row({ row, unit }: { row: GradebookRow; unit: Unit }) {
           aria-expanded={!!history}
           aria-label={`${j.history} — ${row.name}`}
           title={j.history}
-          className={`inline-flex h-9 w-9 items-center justify-center rounded-lg border transition ${history ? "border-emerald-600 text-emerald-600" : "border-slate-200 text-slate-500 hover:bg-slate-50 dark:border-white/10 dark:hover:bg-white/5"}`}
+          className={`inline-flex h-9 w-9 items-center justify-center rounded-lg border transition ${history ? "border-indigo-600 text-indigo-600" : "border-slate-200 text-slate-600 dark:text-slate-400 hover:bg-slate-50 dark:border-white/10 dark:hover:bg-white/5"}`}
         >
           <History className="h-4 w-4" />
         </button>
       </form>
       {history ? <Changes items={history} /> : null}
       {error ? (
-        <p role="alert" className="mt-2 text-[13px] text-rose-600 dark:text-rose-400">
+        <p role="alert" className="mt-2 text-xs text-rose-600 dark:text-rose-400">
           {error}
         </p>
       ) : null}
@@ -192,20 +192,20 @@ function Changes({ items }: { items: GradeChange[] }) {
       .join(" · ");
 
   return (
-    <div className="mt-2 border-t border-slate-200/80 pt-2 text-[13px] dark:border-white/10">
+    <div className="mt-2 border-t border-slate-200/80 pt-2 text-xs dark:border-white/10">
       {items.length ? (
         <ul className="space-y-1">
           {items.map((c) => (
             <li key={c.at} className="flex flex-wrap justify-between gap-x-3">
               <span className="font-semibold tabular-nums">{changed(c.before, c.after)}</span>
-              <span className="text-slate-500">
+              <span className="text-slate-600 dark:text-slate-400">
                 {c.by ?? "—"}, {when.format(new Date(c.at))}
               </span>
             </li>
           ))}
         </ul>
       ) : (
-        <p className="text-slate-500">{j.noHistory}</p>
+        <p className="text-slate-600 dark:text-slate-400">{j.noHistory}</p>
       )}
     </div>
   );

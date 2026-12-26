@@ -21,15 +21,13 @@ const ru = {
     group: "Группа",
   },
   login: {
-    badge: "Инновации в EdTech и ИИ",
-    heroTitle: "Единая интеллектуальная точка входа в кампус",
-    heroText: "Расписание, пропуски, задания из LMS и регламенты СКУ — в одном диалоге, на трёх языках.",
-    stats: [
-      { value: "< 2 сек", label: "среднее время ответа" },
-      { value: "24/7", label: "доступ к учебным данным" },
-      { value: "3 языка", label: "қазақша · русский · English" },
+    heroLead: "Спроси,",
+    asks: [
+      { tab: "Пропуски", q: "сколько у меня пропусков", value: "7", note: "осталось до лимита: за семестр уже 33 из 40" },
+      { tab: "Экзамен", q: "сколько баллов нужно на экзамене", value: "76", note: "по физике, чтобы итог вышел на B−" },
+      { tab: "Аудитория", q: "где моя следующая пара", value: "301", note: "математический анализ, учебный корпус №1" },
     ],
-    pipeline: ["Распознавание намерения (NLU)", "Безопасный запрос к БД", "Ответ на основе данных"],
+    sampleNote: "Пример на демо-данных",
     title: "Вход в AI Campus",
     subtitle: "Корпоративная почта СКУ и пароль от университетской системы.",
     email: "Корпоративная почта",
@@ -72,10 +70,10 @@ const ru = {
     engine: "Движок ИИ",
     engineRules: "Экспертная система",
     engineRulesShort: "Правила",
-    engineRulesDesc: "Детерминированный поиск по правилам СКУ — 100% точность",
+    engineRulesDesc: "Отвечает по базе и регламентам СКУ, текст не генерирует",
     engineLlm: "NLP / LLM модель",
     engineLlmShort: "ИИ",
-    engineLlmDesc: "NLU → запрос к БД → генерация ответа с RAG",
+    engineLlmDesc: "Понимает вопрос в свободной форме, отвечает по базе и регламентам",
     trace: "Как получен ответ",
     sources: "Источники",
     section: "разд.",
@@ -128,6 +126,8 @@ const ru = {
     stages: { nlu: "Распознаю намерение…", rules: "Применяю правила…", data: "Запрашиваю базу данных…", rag: "Ищу в регламентах…", generation: "Формирую ответ…", verify: "Проверяю факты…", template: "Формирую ответ…" },
   },
   dash: {
+    toLimit: "до лимита пропусков за семестр",
+    atRisk: "студентов в зоне риска",
     title: "Сводка на сегодня",
     nextClass: "Ближайшая пара",
     noClasses: "На неделе пар нет",
@@ -151,6 +151,7 @@ const ru = {
   },
 
   qr: {
+    everyone: "Все на месте. Кристалл собран!",
     menu: "QR-отметка",
     menuDesc: "Посещаемость за 30 секунд",
     title: "Отметка посещаемости",
@@ -248,7 +249,7 @@ const ru = {
   },
   proactive: {
     checking: "Смотрю, всё ли в порядке…",
-    title: "Я заметил кое-что важное 👀",
+    title: "Я заметил кое-что важное",
     titleInfo: "Пара напоминаний на сегодня",
     allGood: "Всё под контролем: рисков по пропускам, оценкам и дедлайнам не вижу ✅",
     morning: "Доброе утро",
@@ -279,6 +280,8 @@ const ru = {
     open: "Открыть полный план",
   },
   ach: {
+    crystalHint: "Каждый значок зажигает часть кристалла. До целого осталось значков: {n}.",
+    crystalDone: "Все значки получены, кристалл собран целиком!",
     menu: "Достижения",
     menuDesc: "Серия, значки и рейтинг",
     title: "Достижения",
@@ -608,15 +611,13 @@ const kk: Dictionary = {
     group: "Топ",
   },
   login: {
-    badge: "EdTech және ЖИ инновациялары",
-    heroTitle: "Кампусқа бірыңғай зияткерлік кіру нүктесі",
-    heroText: "Сабақ кестесі, қалдырылған сабақтар, LMS тапсырмалары және СҚУ ережелері — бір диалогта, үш тілде.",
-    stats: [
-      { value: "< 2 сек", label: "орташа жауап уақыты" },
-      { value: "24/7", label: "оқу деректеріне қолжетімділік" },
-      { value: "3 тіл", label: "қазақша · русский · English" },
+    heroLead: "Сұра:",
+    asks: [
+      { tab: "Қалдырған сабақ", q: "менде қанша қалдырылған сабақ бар", value: "7", note: "шекке дейін қалды: семестрде 40-тан 33 сабақ қалдырылды" },
+      { tab: "Емтихан", q: "емтиханда қанша балл керек", value: "76", note: "физикадан, қорытынды баға B− болуы үшін" },
+      { tab: "Аудитория", q: "келесі сабағым қайда", value: "301", note: "математикалық талдау, №1 оқу корпусы" },
     ],
-    pipeline: ["Ниетті тану (NLU)", "ДҚ-ға қауіпсіз сұраныс", "Деректерге негізделген жауап"],
+    sampleNote: "Демо-деректердегі мысал",
     title: "AI Campus жүйесіне кіру",
     subtitle: "СҚУ корпоративтік поштасы және университет жүйесінің құпиясөзі.",
     email: "Корпоративтік пошта",
@@ -659,10 +660,10 @@ const kk: Dictionary = {
     engine: "ЖИ қозғалтқышы",
     engineRules: "Сараптамалық жүйе",
     engineRulesShort: "Ережелер",
-    engineRulesDesc: "СҚУ ережелері бойынша детерминирленген іздеу — 100% дәлдік",
+    engineRulesDesc: "СҚУ базасы мен ережелері бойынша жауап береді, мәтін генерацияламайды",
     engineLlm: "NLP / LLM моделі",
     engineLlmShort: "ЖИ",
-    engineLlmDesc: "NLU → ДҚ-ға сұраныс → RAG арқылы жауап генерациясы",
+    engineLlmDesc: "Еркін түрдегі сұрақты түсінеді, база мен ережелер бойынша жауап береді",
     trace: "Жауап қалай алынды",
     sources: "Дереккөздер",
     section: "бөлім",
@@ -715,6 +716,8 @@ const kk: Dictionary = {
     stages: { nlu: "Ниетті анықтап жатырмын…", rules: "Ережелерді қолданып жатырмын…", data: "Дерекқорға сұраныс…", rag: "Ережелерден іздеп жатырмын…", generation: "Жауап дайындап жатырмын…", verify: "Деректерді тексеріп жатырмын…", template: "Жауап дайындап жатырмын…" },
   },
   dash: {
+    toLimit: "семестрдегі қалдыру шегіне дейін",
+    atRisk: "студент тәуекел аймағында",
     title: "Бүгінгі шолу",
     nextClass: "Жақын сабақ",
     noClasses: "Аптада сабақ жоқ",
@@ -738,6 +741,7 @@ const kk: Dictionary = {
   },
 
   qr: {
+    everyone: "Бәрі орнында. Кристалл жиналды!",
     menu: "QR-белгілеу",
     menuDesc: "Қатысуды 30 секундта белгілеу",
     title: "Қатысуды белгілеу",
@@ -835,7 +839,7 @@ const kk: Dictionary = {
   },
   proactive: {
     checking: "Бәрі дұрыс па, тексеріп жатырмын…",
-    title: "Маңызды нәрсені байқадым 👀",
+    title: "Маңызды нәрсені байқадым",
     titleInfo: "Бүгінге бірнеше еске салу",
     allGood: "Бәрі бақылауда: қалдыру, баға және дедлайн бойынша қауіп жоқ ✅",
     morning: "Қайырлы таң",
@@ -866,6 +870,8 @@ const kk: Dictionary = {
     open: "Толық жоспарды ашу",
   },
   ach: {
+    crystalHint: "Әр белгі кристалдың бір бөлігін жағады. Толық болуына қалған белгі: {n}.",
+    crystalDone: "Барлық белгі алынды, кристалл толық жиналды!",
     menu: "Жетістіктер",
     menuDesc: "Серия, белгілер және рейтинг",
     title: "Жетістіктер",
@@ -1193,15 +1199,13 @@ const en: Dictionary = {
     group: "Group",
   },
   login: {
-    badge: "Innovation in EdTech & AI",
-    heroTitle: "One intelligent entry point to your campus",
-    heroText: "Schedule, absences, LMS assignments and SKU regulations — in one conversation, in three languages.",
-    stats: [
-      { value: "< 2 s", label: "average response time" },
-      { value: "24/7", label: "access to academic data" },
-      { value: "3 languages", label: "қазақша · русский · English" },
+    heroLead: "Ask",
+    asks: [
+      { tab: "Absences", q: "how many absences I have", value: "7", note: "left before the limit: 33 of 40 used this semester" },
+      { tab: "Exam", q: "what I need on the exam", value: "76", note: "in Physics to finish with a B−" },
+      { tab: "Room", q: "where my next class is", value: "301", note: "Calculus, academic building 1" },
     ],
-    pipeline: ["Intent recognition (NLU)", "Secure database query", "Data-grounded answer"],
+    sampleNote: "Example with demo data",
     title: "Sign in to AI Campus",
     subtitle: "Use your SKU corporate email and your university system password.",
     email: "Corporate email",
@@ -1244,10 +1248,10 @@ const en: Dictionary = {
     engine: "AI engine",
     engineRules: "Expert system",
     engineRulesShort: "Rules",
-    engineRulesDesc: "Deterministic search over SKU rules — 100% precision",
+    engineRulesDesc: "Answers from the SKU database and regulations, generates no text",
     engineLlm: "NLP / LLM model",
     engineLlmShort: "AI",
-    engineLlmDesc: "NLU → database query → answer generation with RAG",
+    engineLlmDesc: "Understands free-form questions, answers from the database and regulations",
     trace: "How this answer was produced",
     sources: "Sources",
     section: "sec.",
@@ -1300,6 +1304,8 @@ const en: Dictionary = {
     stages: { nlu: "Recognising intent…", rules: "Applying rules…", data: "Querying the database…", rag: "Searching regulations…", generation: "Writing the answer…", verify: "Checking the facts…", template: "Writing the answer…" },
   },
   dash: {
+    toLimit: "left before the absence limit",
+    atRisk: "students at risk",
     title: "Today at a glance",
     nextClass: "Next class",
     noClasses: "No classes this week",
@@ -1323,6 +1329,7 @@ const en: Dictionary = {
   },
 
   qr: {
+    everyone: "Everyone is here. The crystal is complete!",
     menu: "QR check-in",
     menuDesc: "Attendance in 30 seconds",
     title: "Attendance check-in",
@@ -1420,7 +1427,7 @@ const en: Dictionary = {
   },
   proactive: {
     checking: "Checking that everything's fine…",
-    title: "I noticed something important 👀",
+    title: "I noticed something important",
     titleInfo: "A couple of reminders for today",
     allGood: "All under control: no risks with absences, grades or deadlines ✅",
     morning: "Good morning",
@@ -1451,6 +1458,8 @@ const en: Dictionary = {
     open: "Open the full plan",
   },
   ach: {
+    crystalHint: "Each badge lights part of the crystal. Badges left to complete it: {n}.",
+    crystalDone: "All badges earned, the crystal is complete!",
     menu: "Achievements",
     menuDesc: "Streak, badges and ranking",
     title: "Achievements",

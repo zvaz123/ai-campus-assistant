@@ -61,6 +61,7 @@ import {
 } from "lucide-react";
 import Link from "next/link";
 import { useEffect, useMemo, useState } from "react";
+import { Crystal, Facets } from "@/components/crystal";
 import { Brand } from "@/components/brand";
 import { LanguageSwitcher } from "@/components/language-switcher";
 import { ThemeToggle } from "@/components/theme-toggle";
@@ -115,21 +116,6 @@ const GROUP_ICON: Record<string, LucideIcon> = {
   B077: Sprout, B078: Beef, B079: Trees, B085: Pill, B086: Stethoscope, B087: SmilePlus, B091: Plane, B092: PartyPopper,
 };
 
-/** Цвет направления: шапка карточки, иконка и акценты. */
-const AREA_STYLE: Record<string, { grad: string; text: string }> = {
-  "Педагогические науки": { grad: "from-indigo-500 via-violet-500 to-fuchsia-500", text: "text-indigo-600 dark:text-indigo-300" },
-  "Искусство и гуманитарные науки": { grad: "from-pink-500 via-rose-500 to-orange-400", text: "text-rose-600 dark:text-rose-300" },
-  "Журналистика и информация": { grad: "from-orange-500 via-amber-500 to-yellow-400", text: "text-orange-600 dark:text-orange-300" },
-  "Бизнес, управление и право": { grad: "from-amber-500 via-orange-500 to-red-500", text: "text-amber-700 dark:text-amber-300" },
-  "Естественные науки, математика и статистика": { grad: "from-emerald-500 via-teal-500 to-cyan-500", text: "text-emerald-600 dark:text-emerald-300" },
-  "Информационно-коммуникационные технологии": { grad: "from-sky-500 via-blue-500 to-indigo-600", text: "text-sky-600 dark:text-sky-300" },
-  "Инженерные, обрабатывающие и строительные отрасли": { grad: "from-slate-600 via-cyan-700 to-cyan-500", text: "text-cyan-700 dark:text-cyan-300" },
-  "Сельское хозяйство и биоресурсы": { grad: "from-lime-500 via-green-500 to-emerald-600", text: "text-green-700 dark:text-green-300" },
-  Здравоохранение: { grad: "from-rose-500 via-red-500 to-pink-600", text: "text-red-600 dark:text-red-300" },
-  Услуги: { grad: "from-teal-400 via-cyan-500 to-sky-500", text: "text-teal-600 dark:text-teal-300" },
-};
-const DEFAULT_STYLE = { grad: "from-indigo-500 to-mint-500", text: "text-indigo-600 dark:text-indigo-300" };
-
 /** Название без пометок (KZ), (IP) — они показываются отдельными значками. */
 const TAG_RE = /\s*\((KZ-US|KZ|IP)\)\s*$/;
 
@@ -145,12 +131,12 @@ function TagHint({ tag }: { tag: "KZ-US" | "KZ" | "IP" }) {
         onBlur={() => setOpen(false)}
         aria-expanded={open}
         aria-label={fmt(d.tagWhat, { tag })}
-        className="inline-flex items-center gap-1 rounded-md bg-slate-900/80 px-1.5 py-0.5 font-sans text-[11px] font-bold text-white dark:bg-white/15"
+        className="inline-flex items-center gap-1 rounded-md bg-slate-900/80 px-1.5 py-0.5 font-sans text-xs font-bold text-white dark:bg-white/15"
       >
         {tag} <Info className="h-3 w-3" />
       </button>
       {open ? (
-        <span role="tooltip" className="absolute left-0 top-full z-20 mt-1.5 w-64 rounded-xl bg-slate-900 p-2.5 font-sans text-[12px] font-normal leading-snug text-white shadow-xl ring-1 ring-black/5 dark:bg-slate-700 dark:ring-white/20">
+        <span role="tooltip" className="absolute left-0 top-full z-20 mt-1.5 w-64 rounded-xl bg-slate-900 p-2.5 font-sans text-xs font-normal leading-snug text-white shadow-xl ring-1 ring-black/5 dark:bg-slate-700 dark:ring-white/20">
           {d.tags[tag]}
         </span>
       ) : null}
@@ -174,114 +160,96 @@ function grantNote(g: ProgramGroup, d: AdmissionDict): string | null {
 }
 
 
-function Stat({ label, value, sub }: { label: string; value?: number; sub?: string }) {
+/** Сетка строки на широком экране: программа · грант · квота · порог · цена · действия. */
+const ROW = "lg:grid lg:grid-cols-[minmax(0,1fr)_5.5rem_5.5rem_5.5rem_8rem_11rem] lg:gap-x-4";
+
+function Stat({ label, value, sub, main }: { label: string; value?: number; sub?: string; main?: boolean }) {
   const d = useAdm();
   return (
-    <div className={`rounded-xl p-2 text-center ${value ? "bg-slate-50 dark:bg-white/5" : "bg-transparent ring-1 ring-inset ring-slate-200/70 dark:ring-white/10"}`}>
-      <dt className="text-[11px] text-slate-500">{label}</dt>
+    <div>
+      <dt className="text-xs text-slate-600 dark:text-slate-400 lg:sr-only">{label}</dt>
       {value ? (
         <>
-          <dd className="text-[17px] font-bold tabular-nums leading-tight">{value}</dd>
-          {sub ? <dd className="text-[11px] text-slate-400">{sub}</dd> : null}
+          <dd className={`tabular-nums ${main ? "text-2xl font-semibold" : "text-lg"}`}>{value}</dd>
+          {sub ? <dd className="text-xs text-slate-600 dark:text-slate-400">{sub}</dd> : null}
         </>
       ) : (
-        <dd className="mt-1 text-[11px] text-slate-400">{d.noData}</dd>
+        <dd className="text-slate-600 dark:text-slate-400" title={d.noData}>
+          <span aria-hidden>—</span>
+          <span className="sr-only">{d.noData}</span>
+        </dd>
       )}
     </div>
   );
 }
 
-function ProgramCard({ p, score, i, fav, onFav, cmp, onCmp, cmpFull }: { p: Program; score: number | null; i: number; fav: boolean; onFav: () => void; cmp: boolean; onCmp: () => void; cmpFull: boolean }) {
+function ProgramRow({ p, score, fav, onFav, cmp, onCmp, cmpFull }: { p: Program; score: number | null; fav: boolean; onFav: () => void; cmp: boolean; onCmp: () => void; cmpFull: boolean }) {
   const d = useAdm();
   const g = PROGRAM_GROUPS[p.group];
   const chance = chanceOf(g, score);
   const note = grantNote(g, d);
   const Icon = GROUP_ICON[g.code] ?? GraduationCap;
-  const style = AREA_STYLE[p.area] ?? DEFAULT_STYLE;
   const tag = p.name.match(TAG_RE)?.[1] as "KZ-US" | "KZ" | "IP" | undefined;
   const title = p.name.replace(TAG_RE, "");
   return (
-    <motion.li
-      initial={{ opacity: 0, y: 14 }}
-      animate={{ opacity: 1, y: 0 }}
-      transition={{ delay: Math.min(i, 12) * 0.03 }}
-      whileHover={{ y: -4 }}
-      className="group flex flex-col overflow-hidden rounded-2xl border border-slate-200/80 bg-white/85 shadow-sm backdrop-blur-md transition-shadow hover:shadow-xl hover:shadow-indigo-500/10 dark:border-white/10 dark:bg-slate-900/70"
-    >
-      {/* шапка: цвет направления + крупная иконка профессии */}
-      <div className={`relative h-24 overflow-hidden bg-gradient-to-br ${style.grad}`}>
-        <div aria-hidden className="absolute inset-0 opacity-25 [background-image:radial-gradient(circle_at_1px_1px,white_1px,transparent_0)] [background-size:14px_14px]" />
-        <Icon aria-hidden className="absolute -bottom-5 -right-3 h-28 w-28 rotate-[-12deg] text-white/25 transition-transform duration-500 group-hover:rotate-0 group-hover:scale-110" strokeWidth={1.5} />
-        <div className="relative flex h-full items-start justify-between gap-2 p-3">
-          <span className="inline-flex h-12 w-12 items-center justify-center rounded-2xl bg-white/20 text-white shadow-inner ring-1 ring-white/30 backdrop-blur-sm">
-            <Icon className="h-6 w-6" />
-          </span>
-          <div className="flex items-start gap-1.5">
-            <span className="rounded-lg bg-white/95 px-2 py-1 text-[13px] font-bold tabular-nums text-slate-900 shadow">{fmtTenge(p.price)}</span>
-            <button
-              type="button"
-              onClick={onFav}
-              aria-pressed={fav}
-              aria-label={fav ? d.favRemove : d.favAdd}
-              title={fav ? d.favRemove : d.favAdd}
-              className={`inline-flex h-[30px] w-[30px] items-center justify-center rounded-lg shadow transition active:scale-90 ${fav ? "bg-white text-rose-500" : "bg-white/25 text-white hover:bg-white/40"}`}
-            >
-              <Heart className={`h-4 w-4 ${fav ? "fill-current" : ""}`} />
-            </button>
-          </div>
-        </div>
-      </div>
-
-      <div className="flex flex-1 flex-col p-4">
-        <p className={`flex items-center gap-2 font-mono text-[11px] font-semibold ${style.text}`}>
-          <span title={fmt(d.groupTitle, { code: g.code, name: g.name })}>
-            {p.code} · {g.code}
-          </span>
-          {tag ? <TagHint tag={tag} /> : null}
-        </p>
-        <h3 className="mt-0.5 text-[16px] font-bold leading-snug">{title}</h3>
-        {sameName(title, g.name) ? null : <p className="mt-0.5 text-[12px] text-slate-500 dark:text-slate-400">{fmt(d.group, { name: g.name })}</p>}
-
-        <div className="mt-3 flex flex-wrap gap-1.5">
-          {g.subjects.map((s, k) => (
-            <span key={k} className="rounded-full bg-slate-100 px-2.5 py-1 text-[12px] font-medium text-slate-700 dark:bg-white/10 dark:text-slate-200">
-              {trSubject(d, s)}
+    <li className={`py-5 ${ROW}`}>
+      <div className="flex min-w-0 gap-3">
+        <Icon className="mt-0.5 h-5 w-5 shrink-0 text-indigo-600 dark:text-indigo-300" aria-hidden />
+        <div className="min-w-0">
+          <h3 className="text-lg font-semibold tracking-tight">
+            {title} {tag ? <TagHint tag={tag} /> : null}
+          </h3>
+          <p className="text-sm text-slate-600 dark:text-slate-300">{g.subjects.map((s) => trSubject(d, s)).join(" + ")}</p>
+          <p className="mt-1 text-xs text-slate-600 dark:text-slate-400">
+            <span title={fmt(d.groupTitle, { code: g.code, name: g.name })}>
+              {p.code} · {g.code}
             </span>
-          ))}
-        </div>
-        {p.college ? <p className="mt-2 text-[12px] leading-snug text-slate-500 dark:text-slate-400">{fmt(d.afterCollege, { s: p.college.join(" + ") })}</p> : null}
-
-        <dl className="mt-auto grid grid-cols-3 gap-2 pt-4">
-          <Stat label={d.statGrant} value={g.grant?.[0]} sub={g.grant ? d.places(g.grant[1]) : undefined} />
-          <Stat label={d.statRural} value={g.rural?.[0]} sub={g.rural ? d.places(g.rural[1]) : undefined} />
-          <Stat label={d.statThreshold} value={g.threshold} sub={g.thresholdShort ? fmt(d.college, { n: g.thresholdShort }) : undefined} />
-        </dl>
-        {note ? (
-          <p className="mt-2 flex gap-1.5 text-[11.5px] leading-snug text-slate-500 dark:text-slate-400">
-            <Info className="mt-px h-3.5 w-3.5 shrink-0" /> {note}
+            {sameName(title, g.name) ? null : ` · ${g.name}`}
           </p>
-        ) : null}
-        {chance ? <p className={`mt-3 rounded-lg px-2.5 py-1.5 text-[12px] font-semibold ${CHANCE[chance].cls}`}>{d.chance[chance]}</p> : null}
-        <button
-          type="button"
-          onClick={onCmp}
-          disabled={!cmp && cmpFull}
-          aria-pressed={cmp}
-          title={!cmp && cmpFull ? d.cmp.limit : undefined}
-          className={`mt-3 inline-flex h-9 items-center justify-center gap-1.5 rounded-lg border text-[13px] font-semibold transition disabled:cursor-not-allowed disabled:opacity-40 ${
-            cmp
-              ? "border-indigo-500 bg-indigo-600 text-white shadow"
-              : "border-slate-200 text-slate-600 hover:border-indigo-300 hover:text-indigo-600 dark:border-white/10 dark:text-slate-300 dark:hover:text-indigo-300"
-          }`}
-        >
-          <ArrowLeftRight className="h-4 w-4" /> {cmp ? d.cmp.added : d.cmp.add}
-        </button>
+          {p.college ? <p className="mt-1 text-xs text-slate-600 dark:text-slate-400">{fmt(d.afterCollege, { s: p.college.join(" + ") })}</p> : null}
+          {note ? <p className="mt-1 text-xs text-slate-600 dark:text-slate-400">{note}</p> : null}
+          {chance ? <p className={`mt-2 w-fit rounded-md px-2 py-1 text-xs font-semibold ${CHANCE[chance].cls}`}>{d.chance[chance]}</p> : null}
+        </div>
       </div>
-    </motion.li>
+
+      <dl className="mt-3 grid grid-cols-3 gap-3 pl-8 lg:contents">
+        <Stat main label={d.statGrant} value={g.grant?.[0]} sub={g.grant ? d.places(g.grant[1]) : undefined} />
+        <Stat label={d.statRural} value={g.rural?.[0]} sub={g.rural ? d.places(g.rural[1]) : undefined} />
+        <Stat label={d.statThreshold} value={g.threshold} sub={g.thresholdShort ? fmt(d.college, { n: g.thresholdShort }) : undefined} />
+      </dl>
+
+      <div className="mt-3 flex items-center gap-2 pl-8 lg:contents">
+        <p className="flex-1 whitespace-nowrap text-lg font-semibold tabular-nums">{fmtTenge(p.price)}</p>
+        <div className="flex items-start justify-end gap-1.5">
+          <button
+            type="button"
+            onClick={onCmp}
+            disabled={!cmp && cmpFull}
+            aria-pressed={cmp}
+            title={!cmp && cmpFull ? d.cmp.limit : undefined}
+            className={`h-10 whitespace-nowrap rounded-lg border px-3 text-xs font-semibold transition disabled:cursor-not-allowed disabled:opacity-40 ${
+              cmp ? "border-indigo-600 bg-indigo-600 text-white" : "border-slate-200 hover:border-indigo-400 dark:border-white/15"
+            }`}
+          >
+            {cmp ? d.cmp.added : d.cmp.add}
+          </button>
+          <button
+            type="button"
+            onClick={onFav}
+            aria-pressed={fav}
+            aria-label={fav ? d.favRemove : d.favAdd}
+            title={fav ? d.favRemove : d.favAdd}
+            className={`inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-lg transition hover:bg-slate-100 dark:hover:bg-white/5 ${fav ? "text-indigo-600 dark:text-indigo-300" : "text-slate-600 dark:text-slate-400"}`}
+          >
+            <Heart className={`h-5 w-5 ${fav ? "fill-current" : ""}`} />
+          </button>
+        </div>
+      </div>
+    </li>
   );
 }
 
-const PAGE = 12;
+const PAGE = 20;
 const MAX_CMP = 3;
 const FAV_KEY = "campus_admission_fav";
 
@@ -330,7 +298,7 @@ function CompareDialog({ codes, score, onClose, onRemove }: { codes: string[]; s
   };
   type Row = { label: string; cells: React.ReactNode[]; best?: (number | undefined)[]; bestLabel?: string };
   const groups = progs.map((p) => PROGRAM_GROUPS[p.group]);
-  const num = (v: number | undefined, sub?: string) => (v === undefined ? <span className="text-slate-400">{d.noData}</span> : <span><b className="text-[17px] tabular-nums">{v}</b>{sub ? <span className="block text-[11.5px] text-slate-500">{sub}</span> : null}</span>);
+  const num = (v: number | undefined, sub?: string) => (v === undefined ? <span className="text-slate-600 dark:text-slate-400">{d.noData}</span> : <span><b className="text-lg tabular-nums">{v}</b>{sub ? <span className="block text-xs text-slate-600 dark:text-slate-400">{sub}</span> : null}</span>);
   const rows: Row[] = [
     { label: d.cmp.price, cells: progs.map((p) => <b key={p.code} className="tabular-nums">{fmtTenge(p.price)}</b>), best: progs.map((p) => p.price), bestLabel: d.cmp.cheaper },
     { label: d.cmp.subjects, cells: groups.map((g, i) => <span key={i}>{trSubject(d, g.subjects.join(" + "))}</span>) },
@@ -342,13 +310,13 @@ function CompareDialog({ codes, score, onClose, onRemove }: { codes: string[]; s
       cells: groups.map((g, i) => {
         const c = chanceOf(g, score);
         return c ? (
-          <span key={i} className={`inline-block rounded-lg px-2 py-1 text-[12px] font-semibold ${CHANCE[c].cls}`}>{d.chance[c]}</span>
+          <span key={i} className={`inline-block rounded-lg px-2 py-1 text-xs font-semibold ${CHANCE[c].cls}`}>{d.chance[c]}</span>
         ) : (
-          <span key={i} className="text-[12px] text-slate-400">{d.cmp.enterScore}</span>
+          <span key={i} className="text-xs text-slate-600 dark:text-slate-400">{d.cmp.enterScore}</span>
         );
       }),
     },
-    { label: d.cmp.group, cells: groups.map((g) => <span key={g.code} className="text-[13px] text-slate-600 dark:text-slate-300">{g.code} · {g.name}</span>) },
+    { label: d.cmp.group, cells: groups.map((g) => <span key={g.code} className="text-xs text-slate-600 dark:text-slate-300">{g.code} · {g.name}</span>) },
   ];
 
   return (
@@ -366,27 +334,26 @@ function CompareDialog({ codes, score, onClose, onRemove }: { codes: string[]; s
           <h2 className="flex items-center gap-2 text-lg font-bold">
             <ArrowLeftRight className="h-5 w-5 text-indigo-500" /> {d.cmp.title}
           </h2>
-          <button type="button" onClick={onClose} aria-label={d.cmp.close} className="inline-flex h-10 w-10 items-center justify-center rounded-xl text-slate-500 hover:bg-slate-100 dark:hover:bg-white/5">
+          <button type="button" onClick={onClose} aria-label={d.cmp.close} className="inline-flex h-10 w-10 items-center justify-center rounded-xl text-slate-600 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-white/5">
             <X className="h-5 w-5" />
           </button>
         </div>
         <div className="overflow-auto">
-          <table className="w-full min-w-[560px] border-collapse text-left text-[14px]">
+          <table className="w-full min-w-[560px] border-collapse text-left text-sm">
             <thead>
               <tr>
                 <th className="sticky left-0 z-10 w-40 bg-white p-3 dark:bg-slate-900" />
                 {progs.map((p) => {
                   const Icon = GROUP_ICON[p.group] ?? GraduationCap;
-                  const style = AREA_STYLE[p.area] ?? DEFAULT_STYLE;
                   return (
                     <th key={p.code} className="p-3 align-top font-normal">
-                      <div className={`flex items-start gap-2 rounded-2xl bg-gradient-to-br p-3 text-white ${style.grad}`}>
+                      <div className="flex items-start gap-2">
                         <Icon className="mt-0.5 h-5 w-5 shrink-0" />
                         <div className="min-w-0 flex-1">
-                          <p className="font-mono text-[11px] opacity-80">{p.code}</p>
-                          <p className="text-[14px] font-bold leading-snug">{p.name}</p>
+                          <p className="font-mono text-xs opacity-80">{p.code}</p>
+                          <p className="text-sm font-bold leading-snug">{p.name}</p>
                         </div>
-                        <button type="button" onClick={() => onRemove(p.code)} aria-label={d.cmp.remove} className="inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-white/20 hover:bg-white/30">
+                        <button type="button" onClick={() => onRemove(p.code)} aria-label={d.cmp.remove} className="inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-lg hover:bg-slate-100 dark:hover:bg-white/10">
                           <X className="h-4 w-4" />
                         </button>
                       </div>
@@ -400,7 +367,7 @@ function CompareDialog({ codes, score, onClose, onRemove }: { codes: string[]; s
                 const best = row.best ? bestOf(row.best) : null;
                 return (
                   <tr key={row.label} className="border-t border-slate-100 dark:border-white/5">
-                    <th scope="row" className="sticky left-0 z-10 bg-white p-3 align-top text-[12.5px] font-semibold text-slate-500 dark:bg-slate-900">
+                    <th scope="row" className="sticky left-0 z-10 bg-white p-3 align-top text-xs font-semibold text-slate-600 dark:text-slate-400 dark:bg-slate-900">
                       {row.label}
                     </th>
                     {row.cells.map((cell, i) => {
@@ -408,7 +375,7 @@ function CompareDialog({ codes, score, onClose, onRemove }: { codes: string[]; s
                       return (
                         <td key={i} className={`p-3 align-top ${isBest ? "bg-emerald-50/70 dark:bg-emerald-500/10" : ""}`}>
                           {cell}
-                          {isBest ? <span className="ml-1.5 rounded bg-emerald-100 px-1 py-0.5 text-[10.5px] font-bold uppercase text-emerald-700 dark:bg-emerald-500/20 dark:text-emerald-300">{row.bestLabel}</span> : null}
+                          {isBest ? <span className="ml-1.5 rounded bg-emerald-100 px-1 py-0.5 text-xs font-bold uppercase text-emerald-700 dark:bg-emerald-500/20 dark:text-emerald-300">{row.bestLabel}</span> : null}
                         </td>
                       );
                     })}
@@ -477,14 +444,10 @@ export function AdmissionCatalog() {
   // новый фильтр — снова первая страница
   useEffect(() => setShown(PAGE), [q, pair, area, score, sort, onlyFav]);
 
-  const field = "h-11 w-full rounded-xl border border-slate-200 bg-white px-3 text-[14px] outline-none focus:border-indigo-500 focus:ring-4 focus:ring-indigo-500/15 dark:border-white/10 dark:bg-slate-900";
+  const field = "h-11 w-full rounded-xl border border-slate-200 bg-white px-3 text-sm outline-none focus:border-indigo-500 focus:ring-4 focus:ring-indigo-500/15 dark:border-white/10 dark:bg-slate-900";
 
   return (
-    <div className="relative isolate min-h-dvh bg-white text-slate-900 dark:bg-[#060b18] dark:text-slate-100">
-      <div aria-hidden className="pointer-events-none absolute inset-0 -z-10 overflow-hidden">
-        <div className="absolute -left-[10%] -top-[10%] h-[480px] w-[480px] animate-aurora rounded-full bg-indigo-300/20 blur-[110px] dark:bg-indigo-500/10" />
-        <div className="absolute -right-[10%] top-[30%] h-[420px] w-[420px] animate-aurora-slow rounded-full bg-mint-300/20 blur-[110px] dark:bg-mint-500/10" />
-      </div>
+    <div className="relative isolate min-h-dvh stone bg-white text-slate-900 dark:bg-[#060b18] dark:text-slate-100">
       <header className="sticky top-0 z-10 flex h-16 items-center gap-3 border-b border-slate-200/70 bg-white/70 px-3 backdrop-blur-xl dark:border-white/10 dark:bg-slate-950/60 sm:px-6">
         <Link href="/login" className="inline-flex h-10 items-center gap-1.5 rounded-lg px-2 text-sm font-medium text-slate-600 hover:bg-slate-100 dark:text-slate-300 dark:hover:bg-white/5">
           <ArrowLeft className="h-4 w-4" /> <span className="hidden sm:inline">{d.back}</span>
@@ -497,22 +460,21 @@ export function AdmissionCatalog() {
       </header>
 
       <main className="mx-auto w-full max-w-6xl px-4 py-8 sm:px-6">
-        <div className="flex items-start gap-4 sm:items-center">
-          <span className="hidden h-14 w-14 shrink-0 items-center justify-center sm:inline-flex rounded-2xl bg-gradient-to-br from-indigo-500 to-mint-500 text-white shadow-lg">
-            <GraduationCap className="h-7 w-7" />
-          </span>
-          <div className="min-w-0">
-            <h1 className="text-[22px] font-bold leading-tight tracking-tight sm:text-3xl">{d.title}</h1>
-            <p className="mt-1 text-[14px] text-slate-600 dark:text-slate-400">
+        <div className="relative isolate overflow-hidden rounded-3xl text-white">
+          <Facets className="-z-10" />
+          <Crystal className="absolute -right-6 top-1/2 h-[92%] w-40 -translate-y-1/2 opacity-40 sm:right-10 sm:w-56 sm:opacity-100" turn={cmp.length + favs.length} />
+          <div className="relative max-w-2xl px-6 py-9 sm:px-10 sm:py-12">
+            <h1 className="text-3xl font-bold sm:text-4xl">{d.title}</h1>
+            <p className="mt-3 max-w-xl text-sm text-slate-200">
               {fmt(d.intro, { n: PROGRAMS.length })}
-              {d.namesNote ? <span className="mt-1 block text-[12.5px] text-slate-500">{d.namesNote}</span> : null}
+              {d.namesNote ? <span className="mt-1 block text-xs text-slate-300">{d.namesNote}</span> : null}
             </p>
           </div>
         </div>
 
         <div className="mt-6 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
           <label className="relative block">
-            <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
+            <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-600 dark:text-slate-400" />
             <input value={q} onChange={(e) => setQ(e.target.value.slice(0, 60))} placeholder={d.search} className={`${field} pl-9`} />
           </label>
           <select value={pair} onChange={(e) => setPair(e.target.value)} className={field} aria-label={d.subjectsAria}>
@@ -541,7 +503,7 @@ export function AdmissionCatalog() {
         </div>
 
         <div className="mt-3 flex flex-wrap items-center gap-2">
-          <select value={sort} onChange={(e) => setSort(e.target.value as SortKey)} className="h-11 rounded-xl border border-slate-200 bg-white px-3 text-[14px] outline-none focus:border-indigo-500 focus:ring-4 focus:ring-indigo-500/15 dark:border-white/10 dark:bg-slate-900" aria-label={d.sortAria}>
+          <select value={sort} onChange={(e) => setSort(e.target.value as SortKey)} className="h-11 rounded-xl border border-slate-200 bg-white px-3 text-sm outline-none focus:border-indigo-500 focus:ring-4 focus:ring-indigo-500/15 dark:border-white/10 dark:bg-slate-900" aria-label={d.sortAria}>
             <option value="auto">{score === null ? d.sort.none : d.sort.chance}</option>
             <option value="grantAsc">{d.sort.grantAsc}</option>
             <option value="grantDesc">{d.sort.grantDesc}</option>
@@ -553,26 +515,34 @@ export function AdmissionCatalog() {
             type="button"
             onClick={() => setOnlyFav((v) => !v)}
             aria-pressed={onlyFav}
-            className={`inline-flex h-11 items-center gap-2 rounded-xl border px-3 text-[14px] font-semibold transition ${
-              onlyFav ? "border-rose-300 bg-rose-50 text-rose-600 dark:border-rose-400/30 dark:bg-rose-500/10 dark:text-rose-300" : "border-slate-200 hover:bg-slate-50 dark:border-white/10 dark:hover:bg-white/5"
+            className={`inline-flex h-11 items-center gap-2 rounded-xl border px-3 text-sm font-semibold transition ${
+              onlyFav ? "border-indigo-600 bg-indigo-600 text-white" : "border-slate-200 hover:bg-slate-50 dark:border-white/10 dark:hover:bg-white/5"
             }`}
           >
             <Heart className={`h-4 w-4 ${onlyFav ? "fill-current" : ""}`} /> {d.favorites}{favs.length ? ` (${favs.length})` : ""}
           </button>
-          <p className="ml-auto text-sm font-medium text-slate-500">{fmt(d.found, { n: list.length })}</p>
+          <p className="ml-auto text-sm font-medium text-slate-600 dark:text-slate-400">{fmt(d.found, { n: list.length })}</p>
         </div>
         {onlyFav && !list.length ? (
-          <p className="mt-6 rounded-2xl border border-dashed border-slate-300 p-6 text-center text-[14px] text-slate-500 dark:border-white/15">
+          <p className="mt-6 rounded-2xl border border-dashed border-slate-300 p-6 text-center text-sm text-slate-600 dark:text-slate-400 dark:border-white/15">
             {d.favEmpty}
           </p>
         ) : null}
-        <ul className="mt-3 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-          {list.slice(0, shown).map((p, i) => (
-            <ProgramCard
+        {list.length ? (
+          <div aria-hidden className={`mt-4 hidden border-b border-slate-300 pb-2 text-xs font-semibold text-slate-600 dark:border-white/20 dark:text-slate-400 ${ROW}`}>
+            <span />
+            <span>{d.statGrant}</span>
+            <span>{d.statRural}</span>
+            <span>{d.statThreshold}</span>
+            <span>{d.cmp.price}</span>
+          </div>
+        ) : null}
+        <ul className="divide-y divide-slate-200 dark:divide-white/10">
+          {list.slice(0, shown).map((p) => (
+            <ProgramRow
               key={p.code}
               p={p}
               score={score}
-              i={i % PAGE}
               fav={favs.includes(p.code)}
               onFav={() => toggleFav(p.code)}
               cmp={cmp.includes(p.code)}
@@ -586,7 +556,7 @@ export function AdmissionCatalog() {
             <button
               type="button"
               onClick={() => setShown((n) => n + PAGE)}
-              className="inline-flex h-11 items-center gap-2 rounded-xl border border-slate-200 bg-white/80 px-5 text-[14px] font-semibold hover:bg-slate-50 dark:border-white/10 dark:bg-slate-900/60 dark:hover:bg-white/5"
+              className="inline-flex h-11 items-center gap-2 rounded-xl border border-slate-200 bg-white/80 px-5 text-sm font-semibold hover:bg-slate-50 dark:border-white/10 dark:bg-slate-900/60 dark:hover:bg-white/5"
             >
               {fmt(d.showMore, { n: Math.min(PAGE, list.length - shown), left: list.length - shown })}
             </button>
@@ -598,7 +568,7 @@ export function AdmissionCatalog() {
             <h2 className="flex items-center gap-2 text-lg font-bold">
               <Phone className="h-5 w-5 text-indigo-500" /> {d.office}
             </h2>
-            <p className="mt-2 text-[14px] leading-relaxed text-slate-600 dark:text-slate-300">
+            <p className="mt-2 text-sm leading-relaxed text-slate-600 dark:text-slate-300">
               {d.officeAddress}
               <br />
               {d.officePhones.join(", ")}
@@ -608,7 +578,7 @@ export function AdmissionCatalog() {
               {fmt(d.applyOnline, { url: SKU_INFO.admission.applyOnline })}
             </p>
             <h3 className="mt-4 font-semibold">{d.entTitle}</h3>
-            <ul className="mt-1 list-disc space-y-1 pl-5 text-[13px] text-slate-600 dark:text-slate-300">
+            <ul className="mt-1 list-disc space-y-1 pl-5 text-xs text-slate-600 dark:text-slate-300">
               <li>
                 {d.ent.subjects}; {fmt(d.ent.max, { n: 140 })}.
               </li>
@@ -622,7 +592,7 @@ export function AdmissionCatalog() {
             <h2 className="flex items-center gap-2 text-lg font-bold">
               <FileText className="h-5 w-5 text-indigo-500" /> {d.docsTitle}
             </h2>
-            <ul className="mt-2 list-disc space-y-1 pl-5 text-[13px] text-slate-600 dark:text-slate-300">
+            <ul className="mt-2 list-disc space-y-1 pl-5 text-xs text-slate-600 dark:text-slate-300">
               {d.docs.map((doc) => (
                 <li key={doc}>{doc}</li>
               ))}
@@ -632,7 +602,7 @@ export function AdmissionCatalog() {
             <h2 className="flex items-center gap-2 text-lg font-bold">
               <Building2 className="h-5 w-5 text-indigo-500" /> {d.dormsTitle}
             </h2>
-            <ul className="mt-2 space-y-1 text-[13px] text-slate-600 dark:text-slate-300">
+            <ul className="mt-2 space-y-1 text-xs text-slate-600 dark:text-slate-300">
               {DORMITORIES.map((dorm) => (
                 <li key={dorm.name} className="flex justify-between gap-2">
                   <span>{fmt(d.dormName, { n: dorm.name.replace(/\D/g, "") })}</span>
@@ -640,13 +610,13 @@ export function AdmissionCatalog() {
                 </li>
               ))}
             </ul>
-            <p className="mt-2 text-[12px] text-slate-500">{d.dormNote}</p>
+            <p className="mt-2 text-xs text-slate-600 dark:text-slate-400">{d.dormNote}</p>
           </div>
         </section>
 
         <CampusMap />
 
-        <p className="mt-6 text-[12px] leading-relaxed text-slate-500">
+        <p className="mt-6 text-xs leading-relaxed text-slate-600 dark:text-slate-400">
           {fmt(d.sources, { src: `${SKU_SOURCES.programs}; ${SKU_SOURCES.scores}`, site: SKU_INFO.site })}
         </p>
         {/* место под нижнюю панель сравнения */}
@@ -664,7 +634,7 @@ export function AdmissionCatalog() {
               {cmp.map((code) => {
                 const p = PROGRAMS.find((x) => x.code === code)!;
                 return (
-                  <span key={code} className="inline-flex max-w-[13rem] shrink-0 items-center gap-1 rounded-lg bg-indigo-50 py-1 pl-2 pr-1 text-[12.5px] font-medium text-indigo-800 dark:bg-indigo-500/15 dark:text-indigo-200">
+                  <span key={code} className="inline-flex max-w-[13rem] shrink-0 items-center gap-1 rounded-lg bg-indigo-50 py-1 pl-2 pr-1 text-xs font-medium text-indigo-800 dark:bg-indigo-500/15 dark:text-indigo-200">
                     <span className="truncate">{p.name}</span>
                     <button type="button" onClick={() => toggleCmp(code)} aria-label={d.cmp.remove} className="inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-md hover:bg-indigo-100 dark:hover:bg-white/10">
                       <X className="h-3.5 w-3.5" />
@@ -673,7 +643,7 @@ export function AdmissionCatalog() {
                 );
               })}
             </div>
-            <button type="button" onClick={() => setCmp([])} className="hidden h-10 shrink-0 rounded-xl px-3 text-[13px] font-semibold text-slate-500 hover:bg-slate-100 dark:hover:bg-white/5 sm:inline-flex sm:items-center">
+            <button type="button" onClick={() => setCmp([])} className="hidden h-10 shrink-0 rounded-xl px-3 text-xs font-semibold text-slate-600 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-white/5 sm:inline-flex sm:items-center">
               {d.cmp.clear}
             </button>
             <button
@@ -681,7 +651,7 @@ export function AdmissionCatalog() {
               onClick={() => setCmpOpen(true)}
               disabled={cmp.length < 2}
               title={cmp.length < 2 ? d.cmp.pickMore : undefined}
-              className="inline-flex h-10 shrink-0 items-center gap-1.5 rounded-xl bg-indigo-600 px-4 text-[14px] font-semibold text-white shadow-md shadow-indigo-600/30 disabled:opacity-50"
+              className="inline-flex h-10 shrink-0 items-center gap-1.5 rounded-xl bg-indigo-600 px-4 text-sm font-semibold text-white disabled:opacity-50"
             >
               <ArrowLeftRight className="h-4 w-4" /> {fmt(d.cmp.open, { n: cmp.length })}
             </button>

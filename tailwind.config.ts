@@ -4,6 +4,25 @@ const config: Config = {
   darkMode: "class",
   content: ["./src/**/*.{ts,tsx}"],
   theme: {
+    // Одна шкала на весь интерфейс: 13 · 15 · 16 · 18 · 22 · 28 · 40
+    fontSize: {
+      xs: ["13px", "18px"],
+      sm: ["15px", "22px"],
+      base: ["16px", "24px"],
+      lg: ["18px", "26px"],
+      xl: ["22px", "28px"],
+      "2xl": ["22px", "28px"],
+      "3xl": ["28px", "34px"],
+      "4xl": ["40px", "44px"],
+      "5xl": ["40px", "44px"],
+      // заголовок и цифра на входе и в шапке чата
+      hero: ["clamp(38px, min(4.6vw, 7.4vh), 68px)", "1.04"],
+      numeral: ["clamp(88px, min(11vw, 17vh), 168px)", "0.86"],
+      // только экран проектора: код и вопрос живого опроса
+      "6xl": ["60px", "1"],
+      "7xl": ["72px", "1"],
+      "8xl": ["96px", "1"],
+    },
     extend: {
       colors: {
         // Фирменный синий из кристалла логотипа (#4570E0). Подменяет indigo во всём интерфейсе.
@@ -33,6 +52,7 @@ const config: Config = {
       },
       fontFamily: {
         sans: [
+          "var(--font-golos)",
           "ui-sans-serif",
           "system-ui",
           "-apple-system",
@@ -42,6 +62,7 @@ const config: Config = {
           "Arial",
           "sans-serif",
         ],
+        display: ["var(--font-geologica)", "var(--font-golos)", "sans-serif"],
         mono: ["ui-monospace", "SFMono-Regular", "Menlo", "Consolas", "monospace"],
       },
       keyframes: {
@@ -49,47 +70,20 @@ const config: Config = {
           "0%, 80%, 100%": { opacity: "0.25", transform: "scale(0.8)" },
           "40%": { opacity: "1", transform: "scale(1)" },
         },
-        float: {
-          "0%, 100%": { transform: "translateY(0)" },
-          "50%": { transform: "translateY(-8px)" },
-        },
-        aurora: {
-          "0%, 100%": { transform: "translate(0, 0) scale(1)" },
-          "33%": { transform: "translate(6%, -4%) scale(1.08)" },
-          "66%": { transform: "translate(-5%, 5%) scale(0.95)" },
+        // ответ «проявляется» косым срезом, как грань, поймавшая свет
+        reveal: {
+          "0%": { clipPath: "polygon(0 0, 0 0, -30% 100%, -30% 100%)" },
+          "100%": { clipPath: "polygon(0 0, 135% 0, 105% 100%, 0 100%)" },
         },
         shimmer: {
           "0%": { backgroundPosition: "-200% 0" },
           "100%": { backgroundPosition: "200% 0" },
         },
-        "gradient-x": {
-          "0%, 100%": { backgroundPosition: "0% 50%" },
-          "50%": { backgroundPosition: "100% 50%" },
-        },
-        "glow-pulse": {
-          "0%, 100%": { opacity: "0.55", transform: "scale(1)" },
-          "50%": { opacity: "0.9", transform: "scale(1.08)" },
-        },
-        drift: {
-          "0%, 100%": { transform: "translateY(0) rotate(0deg)" },
-          "50%": { transform: "translateY(-14px) rotate(3deg)" },
-        },
-        sparkle: {
-          "0%, 100%": { opacity: "0", transform: "scale(0.4)" },
-          "50%": { opacity: "1", transform: "scale(1)" },
-        },
       },
       animation: {
         "pulse-dot": "pulse-dot 1.2s infinite ease-in-out",
-        float: "float 6s ease-in-out infinite",
-        aurora: "aurora 18s ease-in-out infinite",
-        "aurora-slow": "aurora 26s ease-in-out infinite reverse",
+        reveal: "reveal 0.7s cubic-bezier(0.2, 0.7, 0.2, 1) backwards",
         shimmer: "shimmer 2.4s linear infinite",
-        "gradient-x": "gradient-x 6s ease infinite",
-        "glow-pulse": "glow-pulse 4s ease-in-out infinite",
-        drift: "drift 10s ease-in-out infinite",
-        sparkle: "sparkle 3.6s ease-in-out infinite",
-        "spin-slower": "spin 90s linear infinite",
       },
     },
   },
