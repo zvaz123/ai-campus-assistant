@@ -18,6 +18,8 @@ export const metadata: Metadata = {
   robots: { index: false, follow: false },
   appleWebApp: { capable: true, title: "AI Campus", statusBarStyle: "black-translucent" },
   formatDetection: { telephone: false },
+  // автоперевод браузера подменяет текстовые узлы, и React падает при обновлении страницы; языки есть свои: ҚАЗ/РУС/ENG
+  other: { google: "notranslate" },
 };
 
 export const viewport: Viewport = {
@@ -35,7 +37,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
   const cookieLocale = store.get(LOCALE_COOKIE)?.value;
   const locale = isLocale(cookieLocale) ? cookieLocale : DEFAULT_LOCALE;
   return (
-    <html lang={locale} className={`${golos.variable} ${geologica.variable}`} suppressHydrationWarning>
+    <html lang={locale} translate="no" className={`${golos.variable} ${geologica.variable}`} suppressHydrationWarning>
       <body>
         <Providers initialLocale={locale}>{children}</Providers>
       </body>

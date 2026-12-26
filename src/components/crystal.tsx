@@ -162,7 +162,7 @@ export function Crystal({
         const spec = front ? Math.pow(Math.max(0, 2 * dot(n, light) * n[2] - light[2]), 14) : 0;
         const k = Math.min(1, 0.08 + diffuse * 0.92);
         const [dark, lit] = PALETTE[part];
-        const rgb = dark.map((d, i) => Math.round(Math.min(255, d + (lit[i] - d) * k + spec * 120 + flash[i] * 90)));
+        const rgb = dark.map((d, ch) => Math.round(Math.min(255, d + (lit[ch] - d) * k + spec * 120 + flash[i] * 90)));
         const trace = (shift: number) => {
           ctx.beginPath();
           q.forEach(([x, y], k) => {

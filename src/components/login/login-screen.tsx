@@ -203,7 +203,7 @@ export function LoginScreen({ demo, domains }: { demo: boolean; domains: string[
                 className="group inline-flex h-12 w-full items-center justify-center gap-2 facet rounded-lg px-4 text-base font-semibold text-white transition hover:brightness-110 disabled:cursor-wait disabled:opacity-80"
               >
                 {loading ? <LoaderCircle className="h-5 w-5 animate-spin" /> : null}
-                {loading ? t.login.submitting : t.login.submit}
+                <span key={loading ? "wait" : "go"}>{loading ? t.login.submitting : t.login.submit}</span>
                 {!loading ? <ArrowRight className="h-[18px] w-[18px] transition group-hover:translate-x-0.5" /> : null}
               </button>
 
